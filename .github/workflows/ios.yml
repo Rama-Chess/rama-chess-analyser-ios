@@ -49,24 +49,29 @@ jobs:
 
       - name: Run on a simulated iPhone and take screenshots
         working-directory: iosApp
+        timeout-minutes: 12
         run: |
+          t() { perl -e 'alarm shift; exec @ARGV' "$@" || echo "(timed out or failed: $*)"; }
           UDID=$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oE '[0-9A-F-]{36}')
           mkdir -p shots
           xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
+          t 300 xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RamaAnalyser.app
-          xcrun simctl launch "$UDID" com.ramachess.analyser
+          t 60 xcrun simctl launch --stdout="$PWD/shots/app-log-1.txt" --stderr="$PWD/shots/app-log-1.txt" "$UDID" com.ramachess.analyser
           sleep 25
-          xcrun simctl io "$UDID" screenshot shots/01-start.png
+          t 60 xcrun simctl io "$UDID" screenshot shots/01-start.png
           sleep 20
-          xcrun simctl io "$UDID" screenshot shots/02-after-45s.png
-          xcrun simctl terminate "$UDID" com.ramachess.analyser || true
-          xcrun simctl launch "$UDID" com.ramachess.analyser -openMenu YES
+          t 60 xcrun simctl io "$UDID" screenshot shots/02-after-45s.png
+          t 30 xcrun simctl terminate "$UDID" com.ramachess.analyser
+          t 60 xcrun simctl launch --stdout="$PWD/shots/app-log-2.txt" --stderr="$PWD/shots/app-log-2.txt" "$UDID" com.ramachess.analyser -openMenu YES
           sleep 20
-          xcrun simctl io "$UDID" screenshot shots/03-menu.png
-          xcrun simctl ui "$UDID" appearance dark || true
+          t 60 xcrun simctl io "$UDID" screenshot shots/03-menu.png
+          t 30 xcrun simctl ui "$UDID" appearance dark
           sleep 8
-          xcrun simctl io "$UDID" screenshot shots/04-menu-dark-system.png
+          t 60 xcrun simctl io "$UDID" screenshot shots/04-menu-dark-system.png
+          echo "--- app log 1"; tail -60 shots/app-log-1.txt || true
+          echo "--- app log 2"; tail -30 shots/app-log-2.txt || true
+          ls -la shots
 
       - uses: actions/upload-artifact@v4
         if: always()

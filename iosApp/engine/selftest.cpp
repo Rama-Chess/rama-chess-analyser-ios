@@ -92,18 +92,30 @@ int main(int argc, char **argv) {
     }
 
     std::fprintf(stderr, "5. the other engines (net from RC_NET_<ENGINE>), then back to Stockfish\n");
-    const char *others[] = {"berserk", "clover", "koivisto", "caissa", "plentychess", "stormphrax"};
-    for (const char *name : others) {
-        std::string var = "RC_NET_";
-        for (const char *c = name; *c; ++c) var += (char)std::toupper((unsigned char)*c);
-        const char *onet = std::getenv(var.c_str());
-        if (!onet || !*onet) { std::fprintf(stderr, "  (%s not set: %s skipped)\n", var.c_str(), name); continue; }
-        std::fprintf(stderr, "-- %s\n", name);
-        long s = rc_engine_start(name);
-        if (s <= 0) { std::fprintf(stderr, "FAIL: start %s\n", name); return 1; }
+    // name, net option, second net option ("" = none). Net paths: RC_NET_<NAME> (and RC_NET2_<NAME>);
+    // RC_NET_<NAME>=- : the engine has no net (hand-made evaluation)
+    struct Other { const char *name, *opt, *opt2; };
+    const Other others[] = {
+        {"berserk", "EvalFile", ""}, {"clover", "EvalFile", ""}, {"koivisto", "EvalFile", ""},
+        {"caissa", "EvalFile", ""}, {"plentychess", "EvalFile", ""}, {"stormphrax", "EvalFile", ""},
+        {"sf18", "EvalFile", "EvalFileSmall"}, {"sf171", "EvalFile", "EvalFileSmall"},
+        {"ethereal", "", ""}, {"weiss", "", ""}, {"laser", "", ""},
+        {"arasan", "NNUE file", ""}, {"rubichess", "NNUENetpath", ""},
+    };
+    for (const Other &o : others) {
+        std::string up;
+        for (const char *c = o.name; *c; ++c) up += (char)std::toupper((unsigned char)*c);
+        const char *onet = std::getenv(("RC_NET_" + up).c_str());
+        const char *onet2 = std::getenv(("RC_NET2_" + up).c_str());
+        if (!onet || !*onet) { std::fprintf(stderr, "  (RC_NET_%s not set: %s skipped)\n", up.c_str(), o.name); continue; }
+        std::fprintf(stderr, "-- %s\n", o.name);
+        long s = rc_engine_start(o.name);
+        if (s <= 0) { std::fprintf(stderr, "FAIL: start %s\n", o.name); return 1; }
         send(s, "uci");
-        if (!waitFor(s, "uciok")) { std::fprintf(stderr, "FAIL: %s uciok\n", name); return 1; }
-        if (!search(s, onet, 10)) { std::fprintf(stderr, "FAIL: %s search\n", name); return 1; }
+        if (!waitFor(s, "uciok")) { std::fprintf(stderr, "FAIL: %s uciok\n", o.name); return 1; }
+        if (*o.opt && std::strcmp(onet, "-") != 0) send(s, std::string("setoption name ") + o.opt + " value " + onet);
+        if (*o.opt2 && onet2 && *onet2) send(s, std::string("setoption name ") + o.opt2 + " value " + onet2);
+        if (!search(s, nullptr, 10)) { std::fprintf(stderr, "FAIL: %s search\n", o.name); return 1; }
     }
     {
         long s6 = rc_engine_start("stockfish");

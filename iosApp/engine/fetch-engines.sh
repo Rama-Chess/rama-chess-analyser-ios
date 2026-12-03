@@ -70,6 +70,14 @@ fetch_src caissa      Witek902/Caissa         bb725799e9b19ebdaa0d584f5433fc1c30
 fetch_src plentychess Yoshie2000/PlentyChess  50ad9f1b523063cbbbf599fe0547f42870fe2906 plentychess-8-external-net.patch
 fetch_src stormphrax  Ciekce/Stormphrax       582965517ed2032d41a6b4cd6c2e66b1b934e2ad stormphrax-8.0.0-external-net.patch
 echo "engines ready: berserk clover koivisto caissa plentychess stormphrax"
+fetch_src sf18        official-stockfish/Stockfish cb3d4ee9b47d0c5aae855b12379378ea1439675c
+fetch_src sf171       official-stockfish/Stockfish 03e27488f3d21d8ff4dbf3065603afa21dbd0ef3
+fetch_src ethereal    AndyGrant/Ethereal      96cde8d2f82a3ab0536bf33572405fda96f6e236
+fetch_src weiss       TerjeKir/weiss          0db49c7270f5c6286a983390a5ea2780e1e0c9f4
+fetch_src laser       jeffreyan11/laser-chess-engine 96bfbdba8d064442626e1bb23e02473a46559a2e
+fetch_src arasan      jdart1/arasan-chess     0c0bebd04b5e5b99560cfd0998fd1cc48a97f8a9 arasan-26.1-no-exit-without-net.patch
+fetch_src rubichess   Matthies/RubiChess      3e56589fea1ab3a9e06796290cbd1e9f805bfc1b
+echo "engines ready: sf18 sf171 ethereal weiss laser arasan rubichess"
 
 # Nets for the CI self-test only, from each author's own release (sha256 = the ones the app checks).
 # The app itself downloads them from ramachess.com on first use (ramachess.com refuses data-centre machines).
@@ -80,4 +88,10 @@ if [ "${RC_TEST_NETS:-0}" = "1" ]; then
   fetch https://github.com/Witek902/Caissa-Nets/releases/download/eval-ml-8-152B-spsa/eval-ml-8-152B-spsa.pnn nets/caissa.pnn ee9f6bbb0ef6cd1f38a13cf095340968c2ad18d0fa1359d493043e61acc829fa
   fetch https://github.com/Yoshie2000/PlentyNetworks/releases/download/0178r/0178r.bin nets/plentychess.bin 663e0531ac71c6c7c6d3bc4f1fac923bf69136f9786fa1da5c4ac25382aee54b
   fetch https://github.com/Ciekce/stormphrax-nets/releases/download/undertown/undertown.nnue nets/stormphrax.nnue 04d651e078b7c7334709dbd772d40a23c0a5480e93e19521a03020c7d633f2cf
+  fetch https://tests.stockfishchess.org/api/nn/nn-c288c895ea92.nnue nets/sf18.nnue c288c895ea924429ea9092e3f36b2b3c1f00f2a3a4c759ff7e57e79e3b43e4a7
+  fetch https://tests.stockfishchess.org/api/nn/nn-1c0000000000.nnue nets/sf171.nnue 1c0000000000a67d629999d932d0c373f7450ce43cd12d0562868f4eaf9ae2ad
+  fetch https://tests.stockfishchess.org/api/nn/nn-37f18f62d772.nnue nets/sf-small.nnue 37f18f62d772f3107e1d6aaca3898c130c3c86f2ab63e6555fbbca20635a899d
+  fetch https://github.com/Matthies/NN/raw/main/nn-bc638d5ec9-20240730.nnue nets/rubichess.nnue bc638d5ec9f15e5de7a4d1c32f7208e4e7cf889e566d225309915ae38a6542b5
+  cp arasan/network/arasanv8-20261005.nnue nets/arasan.nnue
+  echo "1f98bc6c1ac615646d66d409e138225c56765ad0c1065f1ce20a22a56c631927  nets/arasan.nnue" | shasum -a 256 -c -
 fi

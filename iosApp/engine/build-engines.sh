@@ -116,4 +116,42 @@ build_engine stormphrax rc_stormphrax_main wrappers/stormphrax.cpp stormphrax \
   "-std=c++20 -fconstexpr-steps=2097152 -DSP_NO_EMBED_NET -DSP_VERSION=8.0.0 -DSP_NATIVE -DSP_DISABLE_NEON_DOTPROD -I$PWD/stormphrax/3rdparty/fmt/include" \
   '-std=c11' c $SP_SRCS 3rdparty/fmt/src/format.cc 3rdparty/pyrrhic/tbprobe.cpp 3rdparty/zstd/zstddeclib.c
 
+# --- Stockfish 18 and 17.1 (GPL-3.0): two nets each (EvalFile + EvalFileSmall), downloaded by the app -------
+SF18_SRCS="benchmark.cpp bitboard.cpp evaluate.cpp misc.cpp movegen.cpp movepick.cpp position.cpp search.cpp thread.cpp
+  timeman.cpp tt.cpp uci.cpp ucioption.cpp tune.cpp syzygy/tbprobe.cpp nnue/nnue_accumulator.cpp nnue/nnue_misc.cpp
+  nnue/network.cpp nnue/features/half_ka_v2_hm.cpp engine.cpp score.cpp memory.cpp"
+# shellcheck disable=SC2086
+build_engine sf18 rc_sf18_main wrappers/sf18.cpp sf18/src "$SF_FLAGS -I$PWD/sf18/src" "" cxx $SF18_SRCS nnue/features/full_threats.cpp
+# shellcheck disable=SC2086
+build_engine sf171 rc_sf171_main wrappers/sf171.cpp sf171/src "$SF_FLAGS -I$PWD/sf171/src" "" cxx $SF18_SRCS
+
+# --- Ethereal 14 (GPL-3.0, C): hand-made evaluation (its NNUE nets are not public) -------------------------
+ET_SRCS=$(cd ethereal/src && ls *.c | grep -v '^uci.c$')
+# shellcheck disable=SC2086
+build_engine ethereal rc_ethereal_main wrappers/ethereal.c ethereal/src "" '-DUSE_NNUE=0 -DUSE_POPCNT' c $ET_SRCS pyrrhic/tbprobe.c
+
+# --- Weiss 2.0 (GPL-3.0, C): hand-made evaluation ----------------------------------------------------------
+WE_SRCS=$(cd weiss/src && ls *.c tuner/*.c query/*.c noobprobe/*.c onlinesyzygy/*.c | grep -v '^uci.c$')
+# shellcheck disable=SC2086
+build_engine weiss rc_weiss_main wrappers/weiss.c weiss/src "" '' c $WE_SRCS pyrrhic/tbprobe.c
+
+# --- Laser 1.7 (GPL-3.0): hand-made evaluation -------------------------------------------------------------
+build_engine laser rc_laser_main wrappers/laser.cpp laser/src '-std=c++11' "" cxx \
+  bbinit.cpp board.cpp common.cpp eval.cpp hash.cpp search.cpp moveorder.cpp syzygy/tbprobe.cpp
+
+# --- Arasan 26.1 (MIT, Jon Dart; its net is MIT too) --------------------------------------------------------
+build_engine arasan rc_arasan_main wrappers/arasan.cpp arasan/src \
+  "-std=c++17 -fno-rtti -fno-strict-aliasing -DUSE_INTRINSICS -DUSE_ASM -D_64BIT -DSYZYGY_TBS -DSMP_STATS -DARASAN_VERSION=26.1 -DNETWORK=arasanv8-20261005.nnue -DRAMA_NO_EXIT_WITHOUT_NET -DSIMD -DNEON -I$PWD/arasan/src -I$PWD/arasan/src/nnue" \
+  "" cxx tester.cpp bench.cpp protocol.cpp input.cpp globals.cpp board.cpp boardio.cpp material.cpp chess.cpp attacks.cpp \
+  bitutil.cpp chessio.cpp epdrec.cpp bhash.cpp scoring.cpp see.cpp movearr.cpp notation.cpp options.cpp bitprobe.cpp \
+  bookread.cpp bookwrit.cpp search.cpp searchc.cpp learn.cpp movegen.cpp hash.cpp calctime.cpp eco.cpp legal.cpp stats.cpp \
+  threadp.cpp threadc.cpp evaluate.cpp syzygy.cpp syzygy/src/tbprobe.c
+
+# --- RubiChess 20240817 (GPL-3.0; bundled zlib, zlib licence) ----------------------------------------------
+RU_SRCS=$(cd rubichess/src && ls *.cpp zlib/*.c | grep -v '^main.cpp$')
+# shellcheck disable=SC2086
+build_engine rubichess rc_rubichess_main wrappers/rubichess.cpp rubichess/src \
+  "-std=c++11 -DIS_64BIT -DUSE_ZLIB -DUSE_NEON -DUSE_ARM64 -DGITVER=\"20240817\" -DGITID=\"3e56589\" -I$PWD/rubichess/src/zlib" \
+  '-DHAVE_UNISTD_H' c $RU_SRCS
+
 ls -la "$OUT"/*.o

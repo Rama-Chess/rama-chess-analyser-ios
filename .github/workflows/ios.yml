@@ -31,7 +31,7 @@ jobs:
         run: |
           sh build-engines.sh macosx
           clang++ -std=c++17 -O2 -I. selftest.cpp rc_engine.cpp build/macosx/*.o -o selftest -lpthread
-          RC_SF_NET="$PWD/nets/nn-1a298aa575a0.nnue" RC_SFLITE_NET="$PWD/nets/nn-61e7af4bb97d.nnue" RC_NET_BERSERK="$PWD/nets/berserk.nn" RC_NET_CLOVER="$PWD/nets/clover.nnue" RC_NET_KOIVISTO="$PWD/nets/koivisto.net" RC_NET_CAISSA="$PWD/nets/caissa.pnn" RC_NET_PLENTYCHESS="$PWD/nets/plentychess.bin" RC_NET_STORMPHRAX="$PWD/nets/stormphrax.nnue" ./selftest
+          RC_SF_NET="$PWD/nets/nn-1a298aa575a0.nnue" RC_SFLITE_NET="$PWD/nets/nn-61e7af4bb97d.nnue" RC_NET_BERSERK="$PWD/nets/berserk.nn" RC_NET_CLOVER="$PWD/nets/clover.nnue" RC_NET_KOIVISTO="$PWD/nets/koivisto.net" RC_NET_CAISSA="$PWD/nets/caissa.pnn" RC_NET_PLENTYCHESS="$PWD/nets/plentychess.bin" RC_NET_STORMPHRAX="$PWD/nets/stormphrax.nnue" RC_NET_SF18="$PWD/nets/sf18.nnue" RC_NET2_SF18="$PWD/nets/sf-small.nnue" RC_NET_SF171="$PWD/nets/sf171.nnue" RC_NET2_SF171="$PWD/nets/sf-small.nnue" RC_NET_ETHEREAL=- RC_NET_WEISS=- RC_NET_LASER=- RC_NET_ARASAN="$PWD/nets/arasan.nnue" RC_NET_RUBICHESS="$PWD/nets/rubichess.nnue" ./selftest
 
       - name: Generate the Xcode project
         run: |

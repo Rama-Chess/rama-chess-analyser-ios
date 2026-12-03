@@ -49,6 +49,13 @@ extern "C" int rc_koivisto_main(int argc, char *argv[]);
 extern "C" int rc_caissa_main(int argc, char *argv[]);
 extern "C" int rc_plentychess_main(int argc, char *argv[]);
 extern "C" int rc_stormphrax_main(int argc, char *argv[]);
+extern "C" int rc_sf18_main(int argc, char *argv[]);
+extern "C" int rc_sf171_main(int argc, char *argv[]);
+extern "C" int rc_ethereal_main(int argc, char *argv[]);
+extern "C" int rc_weiss_main(int argc, char *argv[]);
+extern "C" int rc_laser_main(int argc, char *argv[]);
+extern "C" int rc_arasan_main(int argc, char *argv[]);
+extern "C" int rc_rubichess_main(int argc, char *argv[]);
 
 namespace {
 
@@ -66,6 +73,13 @@ const EngineEntry kEngines[] = {
     {"caissa", rc_caissa_main},
     {"plentychess", rc_plentychess_main},
     {"stormphrax", rc_stormphrax_main},
+    {"sf18", rc_sf18_main},
+    {"sf171", rc_sf171_main},
+    {"ethereal", rc_ethereal_main},
+    {"weiss", rc_weiss_main},
+    {"laser", rc_laser_main},
+    {"arasan", rc_arasan_main},
+    {"rubichess", rc_rubichess_main},
 };
 
 const EngineEntry *findEngine(const char *name) {

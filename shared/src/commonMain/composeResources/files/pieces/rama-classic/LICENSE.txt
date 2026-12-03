@@ -1,0 +1,8 @@
+Rama Classic piece set (Rama Chess, 2026-11-03)
+
+Original work of Rama Chess. Every piece outline in this set was designed from scratch
+for Rama Chess from geometric primitives (lines, cubic bezier curves, circles and rounded
+rectangles with exact coordinates) by tools/pieces-original/build.py. It is not copied,
+traced or derived from Merida, CBurnett, Staunty or any other existing chess piece set.
+
+Copyright (c) 2026 Rama Chess. All rights reserved. Used in the Rama Chess app and website.

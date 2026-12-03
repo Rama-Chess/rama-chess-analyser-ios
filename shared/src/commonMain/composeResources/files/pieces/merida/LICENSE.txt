@@ -1,0 +1,4 @@
+Merida chess piece set by Armando Hernandez Marroquin, as distributed by
+lichess.org (lila, public/piece/merida). Licence: GNU General Public License,
+version 2 or later (GPLv2+). https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+The "Rama" set (assets/pieces/rama) is derived from it.

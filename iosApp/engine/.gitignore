@@ -1,0 +1,4 @@
+# fetched by fetch-engines.sh on the build machine (official sources + nets, pinned + sha256-checked)
+stockfish/
+nets/
+*.nnue

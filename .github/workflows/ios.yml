@@ -1,0 +1,70 @@
+# Rama Chess Analyser (iPhone) - built only here, from this public repository (owner dec02: open source).
+# 1. fetch the engines' official sources + nets (pinned tags, sha256-checked)
+# 2. engine self-test on the Mac (Stockfish in-process: search, re-open, exit() must not end the program)
+# 3. unsigned simulator build + screenshots (artifact "screenshots")
+# Signing + App Store upload come later (secrets in the repository settings, never in the code).
+name: iOS build (Rama Chess Analyser)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Fetch the engines (official sources + nets)
+        run: sh iosApp/engine/fetch-engines.sh
+
+      - name: Engine self-test (Stockfish 19 inside a program, like inside the app)
+        working-directory: iosApp/engine
+        run: |
+          SRCS=$(cd stockfish/src && ls *.cpp nnue/*.cpp nnue/features/*.cpp syzygy/*.cpp | grep -v '^main.cpp$' | sed 's|^|stockfish/src/|')
+          clang++ -std=c++17 -O2 -DNDEBUG -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -DNNUE_EMBEDDING_OFF -w \
+            -include rc_engine_prefix.h -I. -Istockfish/src \
+            selftest.cpp rc_engine.cpp sf_main.cpp $SRCS -o selftest -lpthread
+          RC_SF_NET="$PWD/nets/nn-1a298aa575a0.nnue" ./selftest
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          chmod +x gradlew
+          cd iosApp && xcodegen generate
+
+      - name: Build for the simulator (unsigned)
+        working-directory: iosApp
+        run: |
+          xcodebuild -project RamaAnalyser.xcodeproj -scheme RamaAnalyser \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+
+      - name: Run on a simulated iPhone and take screenshots
+        working-directory: iosApp
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          mkdir -p shots
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RamaAnalyser.app
+          xcrun simctl launch "$UDID" com.ramachess.analyser
+          sleep 25
+          xcrun simctl io "$UDID" screenshot shots/01-start.png
+          sleep 20
+          xcrun simctl io "$UDID" screenshot shots/02-after-45s.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: iosApp/shots

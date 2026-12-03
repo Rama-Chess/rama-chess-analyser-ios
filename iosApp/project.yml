@@ -1,0 +1,82 @@
+# Rama Chess Analyser (iPhone). The Xcode project is generated from this file by XcodeGen on the Mac build
+# machine (GitHub Actions: .github/workflows/ios.yml). Do not commit the generated .xcodeproj.
+# Before `xcodegen generate`: engine/fetch-engines.sh (official engine sources + nets, pinned, sha256-checked).
+name: RamaAnalyser
+options:
+  bundleIdPrefix: com.ramachess
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  RamaAnalyser:
+    type: application
+    platform: iOS
+    sources:
+      - path: iosApp
+      # The engines, compiled into the app (iOS has no child processes): glue + each engine's own source.
+      - path: engine/rc_engine.cpp
+      - path: engine/sf_main.cpp                 # Stockfish's main.cpp, its main() renamed
+      - path: engine/stockfish/src
+        includes:
+          - "*.cpp"
+          - "nnue/*.cpp"
+          - "nnue/features/*.cpp"
+          - "syzygy/*.cpp"
+        excludes:
+          - "main.cpp"                           # included by sf_main.cpp
+      - path: engine/nets/nn-1a298aa575a0.nnue   # Stockfish 19's net (98.5 MB), loaded with setoption EvalFile
+        buildPhase: resources
+      - path: engine/stockfish/Copying.txt       # GPL-3.0 text of Stockfish, shipped with the app
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ramachess.analyser
+        PRODUCT_NAME: RamaAnalyser
+        TARGETED_DEVICE_FAMILY: "1"              # iPhone only (owner dec02)
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: "$(inherited) -framework Shared -lc++"
+        SWIFT_OBJC_BRIDGING_HEADER: "engine/RamaAnalyser-Bridging-Header.h"
+        CLANG_CXX_LANGUAGE_STANDARD: "c++17"
+        CLANG_CXX_LIBRARY: "libc++"
+        GCC_OPTIMIZATION_LEVEL: "3"              # the engine is slow without it, also in Debug
+        # C++ only (the engines); Swift's view of Apple's headers must not see these.
+        # rc_engine_prefix.h turns an engine's exit() into "end the engine thread" (never the whole app).
+        # Stockfish: arm64 NEON (every iPhone that runs iOS 15; the dot-product build would crash A11 and older),
+        # net loaded from the bundle (no embedding). TODO: a dotprod build for A13+ when we pick it at run time.
+        OTHER_CPLUSPLUSFLAGS: "$(inherited) -DNDEBUG -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -DNNUE_EMBEDDING_OFF -include $(SRCROOT)/engine/rc_engine_prefix.h -I$(SRCROOT)/engine -I$(SRCROOT)/engine/stockfish/src"
+        GCC_WARN_INHIBIT_ALL_WARNINGS: "YES"
+    entitlements:
+      path: iosApp/RamaAnalyser.entitlements
+      properties:
+        # more RAM for the engine hash on iPhones that allow it (paid plan: up to ~1-2 GB, iOS decides)
+        com.apple.developer.kernel.increased-memory-limit: true
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: Rama Analyser
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    preBuildScripts:
+      - name: Build the shared Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          # CI links the framework in its own step first and sets RAMA_SKIP_KOTLIN=1.
+          cd "$SRCROOT/.."
+          if [ "$RAMA_SKIP_KOTLIN" = "1" ]; then
+            ./gradlew :shared:syncComposeResourcesForIos -x linkDebugFrameworkIosArm64 -x linkReleaseFrameworkIosArm64 -x linkDebugFrameworkIosSimulatorArm64 --console=plain
+            exit $?
+          fi
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --console=plain

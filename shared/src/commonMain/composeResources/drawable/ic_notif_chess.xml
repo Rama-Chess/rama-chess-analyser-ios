@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome (alpha-only) small icon for notifications: a chess-king crown silhouette.
+     Status-bar small icons are tinted from the alpha channel only — a full-colour logo
+     renders as a featureless square here; the colour logo is shown via setLargeIcon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- cross -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11,2h2v2h2v2h-2v2h-2V6H9V4h2V2z" />
+    <!-- crown body -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,9.5 L8,12 L12,8.5 L16,12 L19,9.5 L17.5,17 L6.5,17 Z" />
+    <!-- base -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6,18.5h12v2.5H6z" />
+</vector>

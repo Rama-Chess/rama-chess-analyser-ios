@@ -1,0 +1,77 @@
+// Build check of the engine glue (not part of the app). Runs on the Mac CI machine (and on Windows with
+// llvm-mingw). All its output goes to stderr: stdout belongs to the engine once it starts.
+//   1. a session answers uci / isready / go with a bestmove
+//   2. a re-opened session works and the stopped one reads NULL
+//   3. an engine that calls exit() (net file missing) ends only its thread, the test program lives on,
+//      and the engine can be started again (its main() runs a second time)
+// Usage: RC_SF_NET=<path to the Stockfish .nnue> selftest
+// (an environment variable, not an argument: on Windows Stockfish reads the program's real command line)
+#include "rc_engine.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+static bool waitFor(long s, const char *prefix, std::string *got = nullptr) {
+    for (;;) {
+        const char *l = rc_engine_read_line(s);
+        if (!l) { std::fprintf(stderr, "  (session %ld ended while waiting for '%s')\n", s, prefix); return false; }
+        if (std::strncmp(l, "info", 4) != 0 || std::strstr(l, " pv ") == nullptr || std::strstr(l, "depth 1 ")) std::fprintf(stderr, "  < %s\n", l);
+        if (std::strncmp(l, prefix, std::strlen(prefix)) == 0) { if (got) *got = l; return true; }
+    }
+}
+
+static void send(long s, const std::string &l) {
+    std::fprintf(stderr, "  > %s\n", l.c_str());
+    rc_engine_write_line(s, l.c_str());
+}
+
+static bool search(long s, const char *net, int depth) {
+    send(s, std::string("setoption name EvalFile value ") + net);
+    send(s, "setoption name Threads value 2");
+    send(s, "isready");
+    if (!waitFor(s, "readyok")) return false;
+    send(s, "position startpos moves e2e4 e7e5");
+    send(s, "go depth " + std::to_string(depth));
+    std::string bm;
+    if (!waitFor(s, "bestmove", &bm)) return false;
+    return bm.size() > 12;   // "bestmove g1f3 ..."
+}
+
+int main(int argc, char **argv) {
+    (void)argc; (void)argv;
+    const char *net = std::getenv("RC_SF_NET");
+    if (!net || !*net) { std::fprintf(stderr, "usage: RC_SF_NET=<stockfish.nnue> selftest\n"); return 2; }
+
+    std::fprintf(stderr, "1. first session\n");
+    long s1 = rc_engine_start("stockfish");
+    if (s1 <= 0) { std::fprintf(stderr, "FAIL: start\n"); return 1; }
+    send(s1, "uci");
+    if (!waitFor(s1, "uciok")) { std::fprintf(stderr, "FAIL: uciok\n"); return 1; }
+    if (!search(s1, net, 12)) { std::fprintf(stderr, "FAIL: search 1\n"); return 1; }
+
+    std::fprintf(stderr, "2. re-opened session\n");
+    rc_engine_stop(s1);
+    if (rc_engine_read_line(s1) != nullptr) { std::fprintf(stderr, "FAIL: stopped session still reads\n"); return 1; }
+    long s2 = rc_engine_start("stockfish");
+    if (s2 <= s1) { std::fprintf(stderr, "FAIL: restart\n"); return 1; }
+    if (!search(s2, net, 10)) { std::fprintf(stderr, "FAIL: search 2\n"); return 1; }
+
+    std::fprintf(stderr, "3. engine exit() must not end the program\n");
+    send(s2, "setoption name EvalFile value /no/such/net.nnue");
+    send(s2, "isready");
+    waitFor(s2, "readyok");
+    send(s2, "position startpos");
+    send(s2, "go depth 5");
+    if (waitFor(s2, "bestmove")) { std::fprintf(stderr, "FAIL: searched without a net\n"); return 1; }
+    long s3 = rc_engine_start("stockfish");
+    if (s3 <= 0) { std::fprintf(stderr, "FAIL: start after exit\n"); return 1; }
+    send(s3, "uci");
+    if (!waitFor(s3, "uciok")) { std::fprintf(stderr, "FAIL: uciok after exit\n"); return 1; }
+    if (!search(s3, net, 10)) { std::fprintf(stderr, "FAIL: search after exit\n"); return 1; }
+
+    if (rc_engine_start("no-such-engine") != 0) { std::fprintf(stderr, "FAIL: unknown engine started\n"); return 1; }
+    std::fprintf(stderr, "PASS\n");
+    return 0;
+}

@@ -948,8 +948,8 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
     // scrolling in portrait, board on the LEFT and everything else down the right in
     // landscape, where the board is sized by the height it can have instead of the width.
     val analyserHeader: @Composable () -> Unit = {
-            // Header
-            Column(Modifier.fillMaxWidth().background(IosCard)) {
+            // Header (dec03: below the status bar / notch - the analyser app has no Scaffold reserving it)
+            Column(Modifier.fillMaxWidth().background(IosCard).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = if (wideAnalyser) 4.dp else 6.dp, bottom = if (wideAnalyser) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 // "(Pro)" here meant "professional-grade board", but it now reads as a plan badge —
                 // and on a free account it read as the wrong one. The screen says what it is instead.

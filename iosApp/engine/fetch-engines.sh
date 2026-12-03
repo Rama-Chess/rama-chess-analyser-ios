@@ -36,6 +36,8 @@ if [ ! -f stockfish-lite/src/main.cpp ]; then
   tar xzf sfl.tar.gz -C stockfish-lite --strip-components 1
   rm sfl.tar.gz
 fi
+# upstream typo in the native (non-web) path of main.cpp at this commit: uci.loop() on a unique_ptr
+sed -i.bak 's/^    uci\.loop();$/    uci->loop();/' stockfish-lite/src/main.cpp && rm -f stockfish-lite/src/main.cpp.bak
 fetch "https://tests.stockfishchess.org/api/nn/$SFL_NET" "nets/$SFL_NET" "$SFL_NET_SHA"
 
 echo "engines ready: stockfish ($SF_TAG), stockfish-lite ($SFL_COMMIT)"

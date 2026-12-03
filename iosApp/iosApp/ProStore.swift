@@ -9,16 +9,16 @@ import Shared
 final class ProStore: NSObject, IosStore {
     static let productId = "com.ramachess.analyser.pro.monthly"
     private var product: Product?
-    private var updates: Task<Void, Never>?
+    private var updates: _Concurrency.Task<Void, Never>?
 
     func start() {
-        updates = Task.detached { [weak self] in
+        updates = _Concurrency.Task.detached { [weak self] in
             for await result in Transaction.updates {
                 if case .verified(let t) = result { await t.finish() }
                 await self?.refresh(error: nil)
             }
         }
-        Task { await loadProduct(); await refresh(error: nil) }
+        _Concurrency.Task { await loadProduct(); await refresh(error: nil) }
     }
 
     private func loadProduct() async {
@@ -39,7 +39,7 @@ final class ProStore: NSObject, IosStore {
     }
 
     func purchase() {
-        Task {
+        _Concurrency.Task {
             if product == nil { await loadProduct() }
             guard let product else {
                 await refresh(error: "The App Store is not reachable. Please try again.")
@@ -64,14 +64,14 @@ final class ProStore: NSObject, IosStore {
     }
 
     func restore() {
-        Task {
+        _Concurrency.Task {
             do { try await StoreKit.AppStore.sync() } catch { }
             await refresh(error: nil)
         }
     }
 
     func manage() {
-        Task { @MainActor in
+        _Concurrency.Task { @MainActor in
             guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
             try? await StoreKit.AppStore.showManageSubscriptions(in: scene)
             await self.refresh(error: nil)

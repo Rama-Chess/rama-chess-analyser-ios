@@ -35,7 +35,13 @@ object IosEngineBridge {
  */
 private val IN_APP = mapOf(
     "libsflite.so" to "stockfish-lite",    // Stockfish 19 Lite: its small net is inside the app (works offline)
-    "libstockfish.so" to "stockfish",      // Stockfish 19: its 98.5 MB net is downloaded once (Engines page)
+    "libstockfish.so" to "stockfish",
+    "libberserk.so" to "berserk",
+    "libclover.so" to "clover",
+    "libkoivisto.so" to "koivisto",
+    "libcaissa.so" to "caissa",
+    "libplentychess.so" to "plentychess",
+    "libstormphrax.so" to "stormphrax",      // Stockfish 19: its 98.5 MB net is downloaded once (Engines page)
 )
 
 /** Nets packed in the app bundle (project.yml resources). */

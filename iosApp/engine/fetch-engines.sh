@@ -41,3 +41,34 @@ sed -i.bak 's/^    uci\.loop();$/    uci->loop();/' stockfish-lite/src/main.cpp 
 fetch "https://tests.stockfishchess.org/api/nn/$SFL_NET" "nets/$SFL_NET" "$SFL_NET_SHA"
 
 echo "engines ready: stockfish ($SF_TAG), stockfish-lite ($SFL_COMMIT)"
+
+# ---------------------------------------------------------------------------------------------------------------
+# The other engines: official source at a pinned commit (GitHub archive), plus our patch where the engine must
+# load its net from a file (patches/, the same changes as in Rama Chess for Android; all behind build flags).
+# fetch_src <dir> <owner/repo> <commit> [patch]
+fetch_src() {
+  [ -f "$1/.rc-fetched-$3" ] && return 0
+  rm -rf "$1" && mkdir -p "$1"
+  curl -fsSL --retry 3 -L -o "$1.tar.gz" "https://github.com/$2/archive/$3.tar.gz"
+  tar xzf "$1.tar.gz" -C "$1" --strip-components 1 && rm "$1.tar.gz"
+  if [ -n "${4:-}" ]; then (cd "$1" && patch -p1 --forward --silent < "../patches/$4"); fi
+  touch "$1/.rc-fetched-$3"
+}
+fetch_src berserk     jhonnold/berserk        8ae895a6151695be4a50d4fb65b0c131659c513a berserk-14-external-net.patch
+fetch_src clover      lucametehau/CloverEngine e647926a8f23b6b93f7f27c01cb6f686909ec482 clover-evalfile.patch
+fetch_src koivisto    Luecx/Koivisto          2895237d7a4ff267752fb19852ce9868bdccb753 koivisto-evalfile.patch
+fetch_src caissa      Witek902/Caissa         bb725799e9b19ebdaa0d584f5433fc1c3019e349
+fetch_src plentychess Yoshie2000/PlentyChess  50ad9f1b523063cbbbf599fe0547f42870fe2906 plentychess-8-external-net.patch
+fetch_src stormphrax  Ciekce/Stormphrax       582965517ed2032d41a6b4cd6c2e66b1b934e2ad stormphrax-8.0.0-external-net.patch
+echo "engines ready: berserk clover koivisto caissa plentychess stormphrax"
+
+# Nets for the CI self-test only (the app downloads them itself from ramachess.com on first use).
+if [ "${RC_TEST_NETS:-0}" = "1" ]; then
+  B=https://ramachess.com/engines
+  fetch "$B/berserk14-9b84c340af7e.bin"  nets/berserk.nn       9b84c340af7e45f6e07f0046235ccb327f4ae0840c8ee2c4b97b99121e5c5084
+  fetch "$B/clover91-quantised.bin"      nets/clover.nnue      605aa6d9cc676f299a81e048e3c4c4cca8c9899c977b2d49a7bb0c0de202b114
+  fetch "$B/koivisto9-default.bin"       nets/koivisto.net     cbca457c7e0f1cb9b2ff9a84c2e733479aafed3349cc44eac4fa0dd6af17dab7
+  fetch "$B/caissa20-ee9f6bbb.bin"       nets/caissa.pnn       ee9f6bbb0ef6cd1f38a13cf095340968c2ad18d0fa1359d493043e61acc829fa
+  fetch "$B/plentychess8-0178r.bin"      nets/plentychess.bin  663e0531ac71c6c7c6d3bc4f1fac923bf69136f9786fa1da5c4ac25382aee54b
+  fetch "$B/stormphrax8-undertown.bin"   nets/stormphrax.nnue  04d651e078b7c7334709dbd772d40a23c0a5480e93e19521a03020c7d633f2cf
+fi

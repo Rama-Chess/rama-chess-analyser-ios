@@ -10,6 +10,7 @@
 // (an environment variable, not an argument: on Windows Stockfish reads the program's real command line)
 #include "rc_engine.h"
 
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -88,6 +89,33 @@ int main(int argc, char **argv) {
         if (!search(s5, net, 10)) { std::fprintf(stderr, "FAIL: search after switch\n"); return 1; }
     } else {
         std::fprintf(stderr, "  (RC_SFLITE_NET not set: skipped)\n");
+    }
+
+    std::fprintf(stderr, "5. the other engines (net from RC_NET_<ENGINE>), then back to Stockfish
+");
+    const char *others[] = {"berserk", "clover", "koivisto", "caissa", "plentychess", "stormphrax"};
+    for (const char *name : others) {
+        std::string var = "RC_NET_";
+        for (const char *c = name; *c; ++c) var += (char)std::toupper((unsigned char)*c);
+        const char *onet = std::getenv(var.c_str());
+        if (!onet || !*onet) { std::fprintf(stderr, "  (%s not set: %s skipped)
+", var.c_str(), name); continue; }
+        std::fprintf(stderr, "-- %s
+", name);
+        long s = rc_engine_start(name);
+        if (s <= 0) { std::fprintf(stderr, "FAIL: start %s
+", name); return 1; }
+        send(s, "uci");
+        if (!waitFor(s, "uciok")) { std::fprintf(stderr, "FAIL: %s uciok
+", name); return 1; }
+        if (!search(s, onet, 10)) { std::fprintf(stderr, "FAIL: %s search
+", name); return 1; }
+    }
+    {
+        long s6 = rc_engine_start("stockfish");
+        send(s6, "uci");
+        if (!waitFor(s6, "uciok") || !search(s6, net, 8)) { std::fprintf(stderr, "FAIL: stockfish after the others
+"); return 1; }
     }
 
     if (rc_engine_start("no-such-engine") != 0) { std::fprintf(stderr, "FAIL: unknown engine started\n"); return 1; }

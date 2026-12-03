@@ -24,14 +24,14 @@ jobs:
           java-version: 17
 
       - name: Fetch the engines (official sources + nets)
-        run: sh iosApp/engine/fetch-engines.sh
+        run: RC_TEST_NETS=1 sh iosApp/engine/fetch-engines.sh
 
       - name: Engine self-test (every engine inside one program, like inside the app; switching between them)
         working-directory: iosApp/engine
         run: |
           sh build-engines.sh macosx
           clang++ -std=c++17 -O2 -I. selftest.cpp rc_engine.cpp build/macosx/*.o -o selftest -lpthread
-          RC_SF_NET="$PWD/nets/nn-1a298aa575a0.nnue" RC_SFLITE_NET="$PWD/nets/nn-61e7af4bb97d.nnue" ./selftest
+          RC_SF_NET="$PWD/nets/nn-1a298aa575a0.nnue" RC_SFLITE_NET="$PWD/nets/nn-61e7af4bb97d.nnue" RC_NET_BERSERK="$PWD/nets/berserk.nn" RC_NET_CLOVER="$PWD/nets/clover.nnue" RC_NET_KOIVISTO="$PWD/nets/koivisto.net" RC_NET_CAISSA="$PWD/nets/caissa.pnn" RC_NET_PLENTYCHESS="$PWD/nets/plentychess.bin" RC_NET_STORMPHRAX="$PWD/nets/stormphrax.nnue" ./selftest
 
       - name: Generate the Xcode project
         run: |

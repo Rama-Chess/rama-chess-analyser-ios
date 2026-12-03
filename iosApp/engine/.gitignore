@@ -4,3 +4,10 @@ nets/
 *.nnue
 stockfish-lite/
 build/
+berserk/
+clover/
+koivisto/
+caissa/
+plentychess/
+stormphrax/
+*.tar.gz

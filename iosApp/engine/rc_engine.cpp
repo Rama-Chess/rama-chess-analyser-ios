@@ -43,6 +43,12 @@ typedef ssize_t ssize_t_rc;
 // The engines in this build. Each one's main() is renamed in its own wrapper file.
 extern "C" int rc_stockfish_main(int argc, char *argv[]);
 extern "C" int rc_stockfish_lite_main(int argc, char *argv[]);
+extern "C" int rc_berserk_main(int argc, char *argv[]);
+extern "C" int rc_clover_main(int argc, char *argv[]);
+extern "C" int rc_koivisto_main(int argc, char *argv[]);
+extern "C" int rc_caissa_main(int argc, char *argv[]);
+extern "C" int rc_plentychess_main(int argc, char *argv[]);
+extern "C" int rc_stormphrax_main(int argc, char *argv[]);
 
 namespace {
 
@@ -54,6 +60,12 @@ struct EngineEntry {
 const EngineEntry kEngines[] = {
     {"stockfish", rc_stockfish_main},
     {"stockfish-lite", rc_stockfish_lite_main},
+    {"berserk", rc_berserk_main},
+    {"clover", rc_clover_main},
+    {"koivisto", rc_koivisto_main},
+    {"caissa", rc_caissa_main},
+    {"plentychess", rc_plentychess_main},
+    {"stormphrax", rc_stormphrax_main},
 };
 
 const EngineEntry *findEngine(const char *name) {

@@ -64,6 +64,8 @@ jobs:
           sleep 20
           t 60 xcrun simctl io "$UDID" screenshot shots/02-after-45s.png
           t 30 xcrun simctl terminate "$UDID" com.ramachess.analyser
+          sleep 3
+          t 60 xcrun simctl io "$UDID" screenshot shots/00-home-icon.png
           t 60 xcrun simctl launch --stdout="$PWD/shots/app-log-2.txt" --stderr="$PWD/shots/app-log-2.txt" "$UDID" com.ramachess.analyser -openMenu YES
           sleep 20
           t 60 xcrun simctl io "$UDID" screenshot shots/03-menu.png

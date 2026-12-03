@@ -76,7 +76,7 @@ class StockfishEngine private constructor(private val context: Context, private 
          */
         fun forEngine(context: Context, id: String): StockfishEngine {
             val main = getInstance(context)
-            if (com.ramachess.platform.platformOnlyEngine() != null) return main   // iOS: one engine in the app, one instance
+            if (com.ramachess.platform.platformOnlyEngine() != null || com.ramachess.platform.platformLinksEngines) return main   // iOS: one engine runs at a time inside the app
             if (id == main.activeId.value || id == "sf19" || (id == "sf19lite" && !EngineStore.isInstalled(context, "sf19"))) return main
             val spec = EngineStore.spec(id)
             if (spec == null || !EngineStore.isInstalled(context, spec)) return main
@@ -93,7 +93,7 @@ class StockfishEngine private constructor(private val context: Context, private 
          */
         fun helper(context: Context, specId: String, key: String): StockfishEngine = synchronized(this) {
             // iOS: the built-in engine can run only once inside the app (a second start would end the first)
-            if (com.ramachess.platform.platformOnlyEngine() != null) return@synchronized getInstance(context)
+            if (com.ramachess.platform.platformOnlyEngine() != null || com.ramachess.platform.platformLinksEngines) return@synchronized getInstance(context)
             OTHERS[key]?.takeIf { !it.released }
                 ?: StockfishEngine(context.applicationContext, specId).also { it.registryKey = key; it.helperOneThread = true; OTHERS[key] = it; it.initialize() }
         }
@@ -367,6 +367,23 @@ class StockfishEngine private constructor(private val context: Context, private 
      * build are bundled; the installer keeps only the one matching the device ABI.)
      */
     private fun resolveEnginePath(): String {
+        // iOS Analyser (dec03): the engines are linked into the app. The chosen one if it can run, else Stockfish 19
+        // when its net is downloaded, else Stockfish 19 Lite (its small net is inside the app).
+        if (com.ramachess.platform.platformLinksEngines) {
+            val spec = fixedEngineId?.let { EngineStore.spec(it) }?.takeIf { EngineStore.isInstalled(context, it) }
+                ?: (if (EngineStore.isInstalled(context, "sf19")) EngineStore.spec("sf19") else EngineStore.spec("sf19lite"))
+                ?: throw FileNotFoundException("no engine")
+            val name = com.ramachess.platform.platformInAppEngine(spec.lib) ?: throw FileNotFoundException("${spec.lib} is not in this app")
+            _activeId.value = spec.id
+            isLc0 = spec.lib == "liblc0.so"
+            netPath = EngineStore.netPath(context, spec)?.takeIf { it.exists() }?.absolutePath
+                ?: com.ramachess.platform.platformBundledNet(spec.lib)
+            netOption = spec.netOption
+            net2Path = EngineStore.net2Path(context, spec)?.takeIf { it.exists() }?.absolutePath
+            net2Option = spec.net2Option
+            Log.i(TAG, "Engine: ${spec.name} (in the app: $name) net=${netPath ?: "none"}")
+            return name
+        }
         // iOS port: ask the platform first where its engine is (desktop: an installed Stockfish; iOS: the linked-in engine)
         com.ramachess.platform.nativeEnginePath("stockfish")?.let { path ->
             com.ramachess.platform.platformOnlyEngine()?.let { o ->   // iOS: the built-in engine (Stockfish 19, dec03)

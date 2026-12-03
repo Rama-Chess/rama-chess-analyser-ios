@@ -64,3 +64,7 @@ actual fun startNativeEngine(path: String, workingDir: String): NativeEngineProc
 
 /** Desktop keeps the whole engine list (an installed Stockfish via STOCKFISH_PATH). */
 actual fun platformOnlyEngine(): OnlyEngine? = null
+
+actual val platformLinksEngines: Boolean = false
+actual fun platformInAppEngine(lib: String): String? = null
+actual fun platformBundledNet(lib: String): String? = null

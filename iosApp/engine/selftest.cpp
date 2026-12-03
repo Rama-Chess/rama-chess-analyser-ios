@@ -4,7 +4,9 @@
 //   2. a re-opened session works and the stopped one reads NULL
 //   3. an engine that calls exit() (net file missing) ends only its thread, the test program lives on,
 //      and the engine can be started again (its main() runs a second time)
-// Usage: RC_SF_NET=<path to the Stockfish .nnue> selftest
+//   4. switching engines: Stockfish 19 Lite (its own net), then back to Stockfish 19 - the old engine's
+//      main() must end and the new one take the pipes
+// Usage: RC_SF_NET=<Stockfish .nnue> RC_SFLITE_NET=<Stockfish Lite .nnue> selftest
 // (an environment variable, not an argument: on Windows Stockfish reads the program's real command line)
 #include "rc_engine.h"
 
@@ -28,7 +30,7 @@ static void send(long s, const std::string &l) {
 }
 
 static bool search(long s, const char *net, int depth) {
-    send(s, std::string("setoption name EvalFile value ") + net);
+    if (net) send(s, std::string("setoption name EvalFile value ") + net);
     send(s, "setoption name Threads value 2");
     send(s, "isready");
     if (!waitFor(s, "readyok")) return false;
@@ -70,6 +72,23 @@ int main(int argc, char **argv) {
     send(s3, "uci");
     if (!waitFor(s3, "uciok")) { std::fprintf(stderr, "FAIL: uciok after exit\n"); return 1; }
     if (!search(s3, net, 10)) { std::fprintf(stderr, "FAIL: search after exit\n"); return 1; }
+
+    std::fprintf(stderr, "4. switch to Stockfish Lite and back\n");
+    const char *liteNet = std::getenv("RC_SFLITE_NET");
+    if (liteNet && *liteNet) {
+        long s4 = rc_engine_start("stockfish-lite");
+        if (s4 <= 0) { std::fprintf(stderr, "FAIL: start lite\n"); return 1; }
+        send(s4, "uci");
+        if (!waitFor(s4, "uciok")) { std::fprintf(stderr, "FAIL: lite uciok\n"); return 1; }
+        if (!search(s4, liteNet, 10)) { std::fprintf(stderr, "FAIL: lite search\n"); return 1; }
+        long s5 = rc_engine_start("stockfish");
+        if (s5 <= 0) { std::fprintf(stderr, "FAIL: back to stockfish\n"); return 1; }
+        send(s5, "uci");
+        if (!waitFor(s5, "uciok")) { std::fprintf(stderr, "FAIL: uciok after switch\n"); return 1; }
+        if (!search(s5, net, 10)) { std::fprintf(stderr, "FAIL: search after switch\n"); return 1; }
+    } else {
+        std::fprintf(stderr, "  (RC_SFLITE_NET not set: skipped)\n");
+    }
 
     if (rc_engine_start("no-such-engine") != 0) { std::fprintf(stderr, "FAIL: unknown engine started\n"); return 1; }
     std::fprintf(stderr, "PASS\n");

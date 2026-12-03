@@ -465,6 +465,7 @@ fun EngineInfoDialog(ctx: Context, s: EngineSpec, version: Int, prog: Float?, on
             else t("Created by {0}. An open-source chess engine ({1}).", s.author, s.licence), color = IosLabelSecondary, fontSize = 13.sp, lineHeight = 18.sp)
         Text(when {
             EngineStore.onlyEngine -> t("Built in")
+            EngineStore.builtIn(s) && com.ramachess.platform.platformLinksEngines -> t("Built in")
             EngineStore.builtIn(s) -> t("Built in · {0}", EngineStore.formatBytes(EngineStore.programFile(ctx, s).length()))
             installed -> t("Downloaded · {0}", EngineStore.formatBytes(EngineStore.usedBytes(ctx, s)))
             else -> t("Download size {0}", EngineStore.formatBytes(EngineStore.sizeOf(s)))

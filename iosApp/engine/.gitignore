@@ -2,3 +2,5 @@
 stockfish/
 nets/
 *.nnue
+stockfish-lite/
+build/

@@ -62,3 +62,15 @@ class OnlyEngine(
 )
 
 expect fun platformOnlyEngine(): OnlyEngine?
+
+/**
+ * iOS Analyser (dec03): the engines are LINKED INTO the app (iosApp/engine), several of them. True there:
+ * [platformInAppEngine] decides which engines exist, and only one engine runs at a time (one shared instance).
+ */
+expect val platformLinksEngines: Boolean
+
+/** iOS: the in-app name ("stockfish", "stockfish-lite", ...) of the engine whose Android library is [lib], or null. */
+expect fun platformInAppEngine(lib: String): String?
+
+/** iOS: a net packed inside the app for the engine whose Android library is [lib] (Lite's small net), or null. */
+expect fun platformBundledNet(lib: String): String?

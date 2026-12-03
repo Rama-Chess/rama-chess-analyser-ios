@@ -10,7 +10,7 @@ import kotlin.concurrent.Volatile
 
 /** What the Swift side implements (rc_engine.h). A session = one start(); an old session's reads get null. */
 interface IosEngine {
-    /** Starts the named engine ("stockfish"). A session id > 0, or 0 when it could not start. */
+    /** Starts the named engine ("stockfish", "stockfish-lite", ...). A session id > 0, or 0 when it could not start. */
     fun start(engine: String): Long
 
     /** Sends one UCI line (no trailing newline). */
@@ -29,21 +29,28 @@ object IosEngineBridge {
     var engine: IosEngine? = null
 }
 
-/** The engine built into the app and its net (copied into the app bundle by the Xcode project, project.yml). */
-private const val ENGINE = "stockfish"
-private const val NET_NAME = "nn-1a298aa575a0"
+/**
+ * The engines linked into this build: Android library name (EngineStore.FULL_LIST) -> in-app name (rc_engine.cpp
+ * kEngines). Add a line here, in rc_engine.cpp and in build-engines.sh for every new engine.
+ */
+private val IN_APP = mapOf(
+    "libsflite.so" to "stockfish-lite",    // Stockfish 19 Lite: its small net is inside the app (works offline)
+    "libstockfish.so" to "stockfish",      // Stockfish 19: its 98.5 MB net is downloaded once (Engines page)
+)
+
+/** Nets packed in the app bundle (project.yml resources). */
+private val BUNDLED_NET = mapOf("libsflite.so" to "nn-61e7af4bb97d")
+
+actual val platformLinksEngines: Boolean = true
+
+actual fun platformInAppEngine(lib: String): String? = if (IosEngineBridge.engine != null) IN_APP[lib] else null
 
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
-actual fun platformOnlyEngine(): OnlyEngine? = OnlyEngine(
-    lib = ENGINE,
-    name = "Stockfish 19",
-    netOption = "EvalFile",
-    netPath = platform.Foundation.NSBundle.mainBundle.pathForResource(NET_NAME, "nnue"),
-    author = "The Stockfish developers",
-    licence = "GPL-3.0",
-    source = "https://github.com/official-stockfish/Stockfish/tree/sf_19",
-    elo = 3650,
-)
+actual fun platformBundledNet(lib: String): String? =
+    BUNDLED_NET[lib]?.let { platform.Foundation.NSBundle.mainBundle.pathForResource(it, "nnue") }
+
+/** iOS has several engines now (dec03): the full engine list applies, not the one-engine mode. */
+actual fun platformOnlyEngine(): OnlyEngine? = null
 
 actual class NativeEngineProcess internal constructor(private val session: Long, private val bridge: IosEngine) {
     @Volatile
@@ -83,9 +90,9 @@ actual class NativeEngineProcess internal constructor(private val session: Long,
     }
 }
 
-/** Every engine request (main "stockfish" included) goes to the built-in engine; variants ("fairy") have none. */
+/** The main "stockfish" request: Stockfish 19 Lite, always in the app (StockfishEngine picks the engine itself). */
 actual fun nativeEnginePath(engine: String): String? =
-    if (IosEngineBridge.engine != null && engine == "stockfish") ENGINE else null
+    if (IosEngineBridge.engine != null && engine == "stockfish") "stockfish-lite" else null
 
 actual fun startNativeEngine(path: String, workingDir: String): NativeEngineProcess {
     val bridge = IosEngineBridge.engine

@@ -17,18 +17,12 @@ targets:
     platform: iOS
     sources:
       - path: iosApp
-      # The engines, compiled into the app (iOS has no child processes): glue + each engine's own source.
+      # The engines are compiled into the app (iOS has no child processes): the glue here, each engine as ONE
+      # prelinked object made by engine/build-engines.sh (pre-build script below), linked by OTHER_LDFLAGS.
       - path: engine/rc_engine.cpp
-      - path: engine/sf_main.cpp                 # Stockfish's main.cpp, its main() renamed
-      - path: engine/stockfish/src
-        includes:
-          - "*.cpp"
-          - "nnue/*.cpp"
-          - "nnue/features/*.cpp"
-          - "syzygy/*.cpp"
-        excludes:
-          - "main.cpp"                           # included by sf_main.cpp
-      - path: engine/nets/nn-1a298aa575a0.nnue   # Stockfish 19's net (98.5 MB), loaded with setoption EvalFile
+      # Stockfish 19 Lite's small net (1.2 MB) is inside the app; the full Stockfish 19 net (98.5 MB) and every
+      # other engine's net are downloaded on first use and can be deleted (owner dec03, option A).
+      - path: engine/nets/nn-61e7af4bb97d.nnue
         buildPhase: resources
       - path: engine/stockfish/Copying.txt       # GPL-3.0 text of Stockfish, shipped with the app
         buildPhase: resources
@@ -39,16 +33,14 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"              # iPhone only (owner dec02)
         ENABLE_USER_SCRIPT_SANDBOXING: "NO"
         FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
-        OTHER_LDFLAGS: "$(inherited) -framework Shared -lc++"
+        # one line per engine object (engine/build-engines.sh)
+        OTHER_LDFLAGS: "$(inherited) -framework Shared -lc++ $(SRCROOT)/engine/build/$(PLATFORM_NAME)/stockfish.o $(SRCROOT)/engine/build/$(PLATFORM_NAME)/stockfish-lite.o"
         SWIFT_OBJC_BRIDGING_HEADER: "engine/RamaAnalyser-Bridging-Header.h"
         CLANG_CXX_LANGUAGE_STANDARD: "c++17"
         CLANG_CXX_LIBRARY: "libc++"
         GCC_OPTIMIZATION_LEVEL: "3"              # the engine is slow without it, also in Debug
-        # C++ only (the engines); Swift's view of Apple's headers must not see these.
-        # rc_engine_prefix.h turns an engine's exit() into "end the engine thread" (never the whole app).
-        # Stockfish: arm64 NEON (every iPhone that runs iOS 15; the dot-product build would crash A11 and older),
-        # net loaded from the bundle (no embedding). TODO: a dotprod build for A13+ when we pick it at run time.
-        OTHER_CPLUSPLUSFLAGS: "$(inherited) -DNDEBUG -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -DNNUE_EMBEDDING_OFF -include $(SRCROOT)/engine/rc_engine_prefix.h -I$(SRCROOT)/engine -I$(SRCROOT)/engine/stockfish/src"
+        # C++ here is only the glue (rc_engine.cpp); the engines' own flags are in engine/build-engines.sh
+        OTHER_CPLUSPLUSFLAGS: "$(inherited) -DNDEBUG -I$(SRCROOT)/engine"
         GCC_WARN_INHIBIT_ALL_WARNINGS: "YES"
     entitlements:
       path: iosApp/RamaAnalyser.entitlements
@@ -70,6 +62,10 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     preBuildScripts:
+      - name: Build the engines (one prelinked object each)
+        basedOnDependencyAnalysis: false
+        script: |
+          sh "$SRCROOT/engine/build-engines.sh" "$PLATFORM_NAME"
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false
         script: |

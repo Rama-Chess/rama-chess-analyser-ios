@@ -26,14 +26,12 @@ jobs:
       - name: Fetch the engines (official sources + nets)
         run: sh iosApp/engine/fetch-engines.sh
 
-      - name: Engine self-test (Stockfish 19 inside a program, like inside the app)
+      - name: Engine self-test (every engine inside one program, like inside the app; switching between them)
         working-directory: iosApp/engine
         run: |
-          SRCS=$(cd stockfish/src && ls *.cpp nnue/*.cpp nnue/features/*.cpp syzygy/*.cpp | grep -v '^main.cpp$' | sed 's|^|stockfish/src/|')
-          clang++ -std=c++17 -O2 -DNDEBUG -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -DNNUE_EMBEDDING_OFF -w \
-            -include rc_engine_prefix.h -I. -Istockfish/src \
-            selftest.cpp rc_engine.cpp sf_main.cpp $SRCS -o selftest -lpthread
-          RC_SF_NET="$PWD/nets/nn-1a298aa575a0.nnue" ./selftest
+          sh build-engines.sh macosx
+          clang++ -std=c++17 -O2 -I. selftest.cpp rc_engine.cpp build/macosx/*.o -o selftest -lpthread
+          RC_SF_NET="$PWD/nets/nn-1a298aa575a0.nnue" RC_SFLITE_NET="$PWD/nets/nn-61e7af4bb97d.nnue" ./selftest
 
       - name: Generate the Xcode project
         run: |

@@ -79,11 +79,13 @@ object EngineStore {
     private const val DIR = "engines"
 
     /** Every engine: the APK's list below with the server's names, texts, brains and order on top ([EngineCatalog]). */
-    val ALL: List<EngineSpec> get() = if (only != null) BUILTIN else all.get()
+    val ALL: List<EngineSpec> get() = if (only != null || links) BUILTIN else all.get()
     private val all = com.ramachess.app.data.content.AppConfig.Cached { EngineCatalog.apply(BUILTIN) }
     // iOS Analyser: one engine for now (Stockfish 19 inside the app, dec03), standing in for the main engine "sf19"; the server's
     // engine catalog is not applied there (it would rename it or add engines this app does not have).
     private val only = com.ramachess.platform.platformOnlyEngine()
+    // iOS Analyser (dec03): engines linked into the app; the list = the engines this build has
+    private val links = com.ramachess.platform.platformLinksEngines
     /** iOS port: the main engine's name on screen ("Stockfish 19" on iOS too since dec03). */
     val MAIN_ENGINE_NAME: String get() = only?.name ?: "Stockfish 19"
     /** iOS port: true when the app has one built-in engine only (no Lite, no extra engines). */
@@ -93,7 +95,7 @@ object EngineStore {
         EngineSpec("sf19", o.name, o.lib, null, null, 0, null, o.author, o.licence, o.source, female = false,
             about = "Built in. Works offline from the first start.", default = true, canLimitElo = true, netOption = o.netOption,
             elo = o.elo, imageOverride = "https://ramachess.com/bots/img/stockfish.webp?v=12"))
-    } ?: FULL_LIST
+    } ?: if (links) FULL_LIST.filter { com.ramachess.platform.platformInAppEngine(it.lib) != null } else FULL_LIST
     private val FULL_LIST: List<EngineSpec> get() = listOf(
         EngineSpec("sf19lite", "Stockfish 19 Lite", "libsflite.so", null, null, 0, null,
             "The Stockfish developers (small net by sscg13)", "GPL-3.0", "https://github.com/nmrugg/stockfish.js",
@@ -182,7 +184,8 @@ object EngineStore {
     fun sizeOf(s: EngineSpec): Long = s.downloadBytes
 
     /** The engine's program is in this APK for this phone's CPU (lc0 ships for arm64 only, nov04). */
-    fun programInApk(lib: String): Boolean = only?.let { lib == it.lib } ?: runCatching {
+    fun programInApk(lib: String): Boolean = only?.let { lib == it.lib }
+        ?: if (links) com.ramachess.platform.platformInAppEngine(lib) != null else runCatching {
         val dir = appContext?.applicationInfo?.nativeLibraryDir ?: return true
         File(dir, lib).exists()
     }.getOrDefault(true)
@@ -229,7 +232,8 @@ object EngineStore {
 
     /** True when the engine can run: its program is in the APK and its brain files (if any) are on the phone. */
     fun isInstalled(ctx: Context, s: EngineSpec): Boolean = only?.let { s.lib == it.lib } ?:
-        programFile(ctx, s).exists() && parts(ctx, s).all { it.file.exists() && it.file.length() == it.bytes }
+        (if (links) programInApk(s.lib) else programFile(ctx, s).exists()) &&
+            parts(ctx, s).all { it.file.exists() && it.file.length() == it.bytes }
 
     fun isInstalled(ctx: Context, id: String): Boolean = spec(id)?.let { isInstalled(ctx, it) } == true
 

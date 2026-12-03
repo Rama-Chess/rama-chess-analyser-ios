@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 
 fetch() {   # url file sha256
   if [ -f "$2" ] && echo "$3  $2" | shasum -a 256 -c - >/dev/null 2>&1; then return 0; fi
-  curl -fsSL --retry 3 -o "$2.part" "$1"
+  curl -fsSL --retry 3 -L -o "$2.part" "$1"
   echo "$3  $2.part" | shasum -a 256 -c -
   mv "$2.part" "$2"
 }
@@ -25,4 +25,17 @@ fi
 mkdir -p nets
 fetch "https://tests.stockfishchess.org/api/nn/$SF_NET" "nets/$SF_NET" "$SF_NET_SHA"
 
-echo "engines ready: stockfish ($SF_TAG)"
+# Stockfish 19 Lite (GPL-3.0, the Stockfish developers + Lite mode by nmrugg/stockfish.js; small net by sscg13):
+# the engine that is in the app from the first start (owner dec03: small app, the full net downloads once)
+SFL_COMMIT=0dc3d0ac03705353dad6659c0dad4597cdee4021
+SFL_NET=nn-61e7af4bb97d.nnue
+SFL_NET_SHA=61e7af4bb97d51eeeb25d322916f86513b5cd3a827ce189c98c6e31946f99e5b
+if [ ! -f stockfish-lite/src/main.cpp ]; then
+  curl -fsSL --retry 3 -o sfl.tar.gz "https://github.com/nmrugg/stockfish.js/archive/$SFL_COMMIT.tar.gz"
+  rm -rf stockfish-lite && mkdir stockfish-lite
+  tar xzf sfl.tar.gz -C stockfish-lite --strip-components 1
+  rm sfl.tar.gz
+fi
+fetch "https://tests.stockfishchess.org/api/nn/$SFL_NET" "nets/$SFL_NET" "$SFL_NET_SHA"
+
+echo "engines ready: stockfish ($SF_TAG), stockfish-lite ($SFL_COMMIT)"

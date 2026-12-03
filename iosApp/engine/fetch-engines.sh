@@ -73,7 +73,7 @@ echo "engines ready: berserk clover koivisto caissa plentychess stormphrax"
 fetch_src sf18        official-stockfish/Stockfish cb3d4ee9b47d0c5aae855b12379378ea1439675c
 fetch_src sf171       official-stockfish/Stockfish 03e27488f3d21d8ff4dbf3065603afa21dbd0ef3
 fetch_src ethereal    AndyGrant/Ethereal      96cde8d2f82a3ab0536bf33572405fda96f6e236
-fetch_src weiss       TerjeKir/weiss          0db49c7270f5c6286a983390a5ea2780e1e0c9f4
+fetch_src weiss       TerjeKir/weiss          0db49c7270f5c6286a983390a5ea2780e1e0c9f4 weiss-2.0-explicit-init.patch
 fetch_src laser       jeffreyan11/laser-chess-engine 96bfbdba8d064442626e1bb23e02473a46559a2e
 fetch_src arasan      jdart1/arasan-chess     0c0bebd04b5e5b99560cfd0998fd1cc48a97f8a9 arasan-26.1-no-exit-without-net.patch
 fetch_src arasan/src/syzygy jdart1/Fathom c9c6fef0dddc05d2e242c183acf5833149ab676d   # Arasan's submodule (Fathom, MIT)

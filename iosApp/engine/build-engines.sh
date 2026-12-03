@@ -133,7 +133,7 @@ build_engine ethereal rc_ethereal_main wrappers/ethereal.c ethereal/src "" '-DUS
 # --- Weiss 2.0 (GPL-3.0, C): hand-made evaluation ----------------------------------------------------------
 WE_SRCS=$(cd weiss/src && ls *.c tuner/*.c query/*.c noobprobe/*.c onlinesyzygy/*.c | grep -v '^uci.c$')
 # shellcheck disable=SC2086
-build_engine weiss rc_weiss_main wrappers/weiss.c weiss/src "" '' c $WE_SRCS pyrrhic/tbprobe.c
+build_engine weiss rc_weiss_main wrappers/weiss.c weiss/src "" '-DRC_EXPLICIT_INIT' c $WE_SRCS pyrrhic/tbprobe.c
 
 # --- Laser 1.7 (GPL-3.0): hand-made evaluation -------------------------------------------------------------
 build_engine laser rc_laser_main wrappers/laser.cpp laser/src '-std=c++11' "" cxx \

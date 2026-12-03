@@ -1,0 +1,17 @@
+diff --git a/src/types.h b/src/types.h
+index 72276cf..507aef2 100644
+--- a/src/types.h
++++ b/src/types.h
+@@ -30,7 +30,12 @@
+ #define CLAMP(x, low, high)  (((x) > (high)) ? (high) : (((x) < (low)) ? (low) : (x)))
+ 
+ #define INLINE static inline __attribute__((always_inline))
++// Rama Chess Analyser (iOS): the tables are set up by an explicit call (wrappers/weiss.c), not at load time
++#ifdef RC_EXPLICIT_INIT
++#define CONSTR void
++#else
+ #define CONSTR static __attribute__((constructor)) void
++#endif
+ 
+ #define lastMoveNullMove (!root && history(-1).move == NOMOVE)
+ #define history(offset) (pos->gameHistory[pos->histPly + offset])

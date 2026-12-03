@@ -90,7 +90,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 60
     env:
-      ASC_KEY_ID: 3T57A6H266
+      ASC_KEY_ID: GDC3H86TDD   # key "GitHub Chess Analyser" (Admin: cloud signing needs it)
       ASC_ISSUER_ID: f27cd966-85f6-4535-ad5d-2e1c10b64873
       TEAM_ID: 7C5TYZLVSV
     steps:

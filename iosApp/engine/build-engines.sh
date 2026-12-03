@@ -152,6 +152,6 @@ RU_SRCS=$(cd rubichess/src && ls *.cpp zlib/*.c | grep -v '^main.cpp$')
 # shellcheck disable=SC2086
 build_engine rubichess rc_rubichess_main wrappers/rubichess.cpp rubichess/src \
   "-std=c++11 -DIS_64BIT -DUSE_ZLIB -DUSE_NEON -DUSE_ARM64 -DGITVER=\"20240817\" -DGITID=\"3e56589\" -I$PWD/rubichess/src/zlib" \
-  '-DHAVE_UNISTD_H' c $RU_SRCS
+  '-DHAVE_UNISTD_H -include stdio.h' c $RU_SRCS   # stdio first: old zlib defines fdopen() as a macro on Apple
 
 ls -la "$OUT"/*.o

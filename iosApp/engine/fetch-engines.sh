@@ -52,7 +52,8 @@ fetch_src() {
   curl -fsSL --retry 3 -L -o "$1.tar.gz" "https://github.com/$2/archive/$3.tar.gz"
   tar xzf "$1.tar.gz" -C "$1" --strip-components 1 && rm "$1.tar.gz"
   # some upstream sources have Windows line ends (Berserk); our patches are made against plain line ends
-  find "$1" -type f \( -name '*.c' -o -name '*.h' -o -name '*.cpp' -o -name '*.hpp' -o -name '*.cc' -o -name '*.inc' \)     -exec perl -pi -e 's/$//' {} +
+  find "$1" -type f \( -name '*.c' -o -name '*.h' -o -name '*.cpp' -o -name '*.hpp' -o -name '*.cc' -o -name '*.inc' \) \
+    -exec perl -pi -e 's/\r$//' {} +
   if [ -n "${4:-}" ]; then
     if ! (cd "$1" && GIT_CEILING_DIRECTORIES="$(cd .. && pwd)" git apply -p1 --whitespace=nowarn "$PWD/../patches/$4"); then
       echo "--- patch $4 does not apply; what is there:"; f=$(grep -m1 '^+++ b/' "patches/$4" | cut -c7-)

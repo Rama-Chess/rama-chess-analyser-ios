@@ -91,31 +91,24 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "  (RC_SFLITE_NET not set: skipped)\n");
     }
 
-    std::fprintf(stderr, "5. the other engines (net from RC_NET_<ENGINE>), then back to Stockfish
-");
+    std::fprintf(stderr, "5. the other engines (net from RC_NET_<ENGINE>), then back to Stockfish\n");
     const char *others[] = {"berserk", "clover", "koivisto", "caissa", "plentychess", "stormphrax"};
     for (const char *name : others) {
         std::string var = "RC_NET_";
         for (const char *c = name; *c; ++c) var += (char)std::toupper((unsigned char)*c);
         const char *onet = std::getenv(var.c_str());
-        if (!onet || !*onet) { std::fprintf(stderr, "  (%s not set: %s skipped)
-", var.c_str(), name); continue; }
-        std::fprintf(stderr, "-- %s
-", name);
+        if (!onet || !*onet) { std::fprintf(stderr, "  (%s not set: %s skipped)\n", var.c_str(), name); continue; }
+        std::fprintf(stderr, "-- %s\n", name);
         long s = rc_engine_start(name);
-        if (s <= 0) { std::fprintf(stderr, "FAIL: start %s
-", name); return 1; }
+        if (s <= 0) { std::fprintf(stderr, "FAIL: start %s\n", name); return 1; }
         send(s, "uci");
-        if (!waitFor(s, "uciok")) { std::fprintf(stderr, "FAIL: %s uciok
-", name); return 1; }
-        if (!search(s, onet, 10)) { std::fprintf(stderr, "FAIL: %s search
-", name); return 1; }
+        if (!waitFor(s, "uciok")) { std::fprintf(stderr, "FAIL: %s uciok\n", name); return 1; }
+        if (!search(s, onet, 10)) { std::fprintf(stderr, "FAIL: %s search\n", name); return 1; }
     }
     {
         long s6 = rc_engine_start("stockfish");
         send(s6, "uci");
-        if (!waitFor(s6, "uciok") || !search(s6, net, 8)) { std::fprintf(stderr, "FAIL: stockfish after the others
-"); return 1; }
+        if (!waitFor(s6, "uciok") || !search(s6, net, 8)) { std::fprintf(stderr, "FAIL: stockfish after the others\n"); return 1; }
     }
 
     if (rc_engine_start("no-such-engine") != 0) { std::fprintf(stderr, "FAIL: unknown engine started\n"); return 1; }

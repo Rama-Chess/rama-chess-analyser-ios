@@ -35,6 +35,7 @@ object CloudBackup {
     fun restore() {
         val s = store ?: return
         scope.launch {
+            delay(3_000)   // after start-up; iOS has pulled the iCloud values by then
             for (k in KEYS) runCatching {
                 if (PrefsFiles.get(k).isNullOrEmpty()) s.get(k)?.takeIf { it.isNotEmpty() }?.let { PrefsFiles.put(k, it) }
             }

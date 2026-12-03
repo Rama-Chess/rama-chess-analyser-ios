@@ -292,3 +292,15 @@ extern "C" void rc_engine_fatal(int code) {
     announceEnd();
     pthread_exit(nullptr);
 }
+
+// Engine threads get 8 MB of stack, as on Linux / Android (rc_engine_prefix.h routes pthread_create here).
+// A thread that asks for its own size keeps it.
+extern "C" int rc_pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*start)(void *), void *arg) {
+    if (attr) return pthread_create(thread, attr, start, arg);
+    pthread_attr_t big;
+    pthread_attr_init(&big);
+    pthread_attr_setstacksize(&big, 8 * 1024 * 1024);
+    int rc = pthread_create(thread, &big, start, arg);
+    pthread_attr_destroy(&big);
+    return rc;
+}

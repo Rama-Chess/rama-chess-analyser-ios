@@ -47,6 +47,8 @@ targets:
       properties:
         # more RAM for the engine hash on iPhones that allow it (paid plan: up to ~1-2 GB, iOS decides)
         com.apple.developer.kernel.increased-memory-limit: true
+        # the user's notes backed up in THEIR iCloud (key-value storage; owner dec03: no login, backup yes)
+        com.apple.developer.ubiquity-kvstore-identifier: "$(TeamIdentifierPrefix)$(CFBundleIdentifier)"
     info:
       path: iosApp/Info.plist
       properties:

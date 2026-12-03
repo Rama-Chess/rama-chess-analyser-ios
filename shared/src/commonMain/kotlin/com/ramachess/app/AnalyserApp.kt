@@ -32,6 +32,9 @@ object AppStartup {
         AppSettings.init(context)
         I18n.init(context)
         com.ramachess.app.data.DiagLog.init(context)
+        // the user's notes in their own iCloud: back them up, and bring them back on a new phone / after a reinstall
+        com.ramachess.app.data.CloudBackup.store = runCatching { com.ramachess.app.data.platformCloudStore() }.getOrNull()
+        com.ramachess.app.data.CloudBackup.restore()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
                 StockfishEngine.getInstance(context)
@@ -49,13 +52,24 @@ fun AnalyserAppRoot() {
             RamaChessTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     // Two screens: the Analyser and Engines (download / delete engine brains, see storage).
-                    val nav = remember { androidx.navigation.NavController("analyser", setOf("analyser", "engines")) }
-                    when (nav.stack.lastOrNull()) {
-                        "engines" -> {
-                            androidx.activity.compose.BackHandler { nav.popBackStack() }
-                            com.ramachess.app.ui.screens.EnginesScreen(nav)
+                    val nav = remember { androidx.navigation.NavController("analyser", setOf("analyser", "engines", "credits")) }
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                        when (nav.stack.lastOrNull()) {
+                            "engines" -> {
+                                androidx.activity.compose.BackHandler { nav.popBackStack() }
+                                com.ramachess.app.ui.screens.EnginesScreen(nav)
+                            }
+                            "credits" -> {
+                                androidx.activity.compose.BackHandler { nav.popBackStack() }
+                                com.ramachess.app.ui.screens.EngineCreditsScreen(nav)
+                            }
+                            else -> AnalyserScreen(nav)
                         }
-                        else -> AnalyserScreen(nav)
+                        // the side menu (owner dec03), over every screen
+                        val menu = com.ramachess.app.ui.components.SideMenuState
+                        if (menu.isOpen) androidx.activity.compose.BackHandler { menu.isOpen = false }
+                        com.ramachess.app.ui.components.SideMenu(open = menu.isOpen, onClose = { menu.isOpen = false },
+                            onEngines = { nav.navigate("engines") }, onCredits = { nav.navigate("credits") })
                     }
                 }
             }

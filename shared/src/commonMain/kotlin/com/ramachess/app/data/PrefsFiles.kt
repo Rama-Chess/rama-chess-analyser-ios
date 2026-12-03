@@ -93,6 +93,7 @@ internal object PrefsFiles {
     /** Store [value], or remove the value when it is null. Returns at once. Does nothing before [start]. */
     fun put(key: String, value: String?) {
         if (dir == null) return
+        CloudBackup.saved(key, value)   // the user's notes also go to their iCloud (dec03)
         synchronized(lock) {
             cache[key] = value
             if (!dirty.add(key)) return     // a write is already queued, and it takes the newest value

@@ -34,9 +34,16 @@ final class LinkedEngine: NSObject, IosEngine {
 
 @main
 struct iOSApp: SwiftUI.App {
+    private let store = ProStore()
+
     init() {
         // before the first screen, so the first analysis finds the engine
         IosEngineBridge.shared.engine = LinkedEngine()
+        // Pro (Rs 199 a month) through the App Store; no login - the Apple ID is the account
+        IosStoreBridge.shared.install(store: store)
+        store.start()
+        // CI screenshots: `simctl launch ... -openMenu YES` shows the side menu
+        if UserDefaults.standard.bool(forKey: "openMenu") { SideMenuState.shared.isOpen = true }
     }
 
     var body: some SwiftUI.Scene {

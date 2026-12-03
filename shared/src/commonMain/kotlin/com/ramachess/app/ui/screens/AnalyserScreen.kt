@@ -951,6 +951,9 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
             // Header (dec03: below the status bar / notch - the analyser app has no Scaffold reserving it)
             Column(Modifier.fillMaxWidth().background(IosCard).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = if (wideAnalyser) 4.dp else 6.dp, bottom = if (wideAnalyser) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // owner dec03: a ☰ menu icon beside the title opens the side menu (Pieces & Board, Pro, Credits, Dark/Light)
+                HeaderIcon(Icons.Filled.Menu) { com.ramachess.app.ui.components.SideMenuState.isOpen = true }
+                Spacer(Modifier.width(6.dp))
                 // "(Pro)" here meant "professional-grade board", but it now reads as a plan badge —
                 // and on a free account it read as the wrong one. The screen says what it is instead.
                 Text("Rama Chess ", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = RamaDark), maxLines = 1, overflow = TextOverflow.Ellipsis)

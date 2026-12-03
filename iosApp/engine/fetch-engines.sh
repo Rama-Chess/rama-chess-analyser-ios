@@ -71,13 +71,13 @@ fetch_src plentychess Yoshie2000/PlentyChess  50ad9f1b523063cbbbf599fe0547f42870
 fetch_src stormphrax  Ciekce/Stormphrax       582965517ed2032d41a6b4cd6c2e66b1b934e2ad stormphrax-8.0.0-external-net.patch
 echo "engines ready: berserk clover koivisto caissa plentychess stormphrax"
 
-# Nets for the CI self-test only (the app downloads them itself from ramachess.com on first use).
+# Nets for the CI self-test only, from each author's own release (sha256 = the ones the app checks).
+# The app itself downloads them from ramachess.com on first use (ramachess.com refuses data-centre machines).
 if [ "${RC_TEST_NETS:-0}" = "1" ]; then
-  B=https://ramachess.com/engines
-  fetch "$B/berserk14-9b84c340af7e.bin"  nets/berserk.nn       9b84c340af7e45f6e07f0046235ccb327f4ae0840c8ee2c4b97b99121e5c5084
-  fetch "$B/clover91-quantised.bin"      nets/clover.nnue      605aa6d9cc676f299a81e048e3c4c4cca8c9899c977b2d49a7bb0c0de202b114
-  fetch "$B/koivisto9-default.bin"       nets/koivisto.net     cbca457c7e0f1cb9b2ff9a84c2e733479aafed3349cc44eac4fa0dd6af17dab7
-  fetch "$B/caissa20-ee9f6bbb.bin"       nets/caissa.pnn       ee9f6bbb0ef6cd1f38a13cf095340968c2ad18d0fa1359d493043e61acc829fa
-  fetch "$B/plentychess8-0178r.bin"      nets/plentychess.bin  663e0531ac71c6c7c6d3bc4f1fac923bf69136f9786fa1da5c4ac25382aee54b
-  fetch "$B/stormphrax8-undertown.bin"   nets/stormphrax.nnue  04d651e078b7c7334709dbd772d40a23c0a5480e93e19521a03020c7d633f2cf
+  fetch https://github.com/jhonnold/berserk-networks/releases/download/networks/berserk-9b84c340af7e.nn nets/berserk.nn 9b84c340af7e45f6e07f0046235ccb327f4ae0840c8ee2c4b97b99121e5c5084
+  fetch https://raw.githubusercontent.com/lucametehau/CloverEngine/e647926a8f23b6b93f7f27c01cb6f686909ec482/src/quantised.nnue nets/clover.nnue 605aa6d9cc676f299a81e048e3c4c4cca8c9899c977b2d49a7bb0c0de202b114
+  fetch https://raw.githubusercontent.com/Luecx/KoivistoNetworks/8cae81230c6bf36733a292ee7633602dfbbe9c49/default.net nets/koivisto.net cbca457c7e0f1cb9b2ff9a84c2e733479aafed3349cc44eac4fa0dd6af17dab7
+  fetch https://github.com/Witek902/Caissa-Nets/releases/download/eval-ml-8-152B-spsa/eval-ml-8-152B-spsa.pnn nets/caissa.pnn ee9f6bbb0ef6cd1f38a13cf095340968c2ad18d0fa1359d493043e61acc829fa
+  fetch https://github.com/Yoshie2000/PlentyNetworks/releases/download/0178r/0178r.bin nets/plentychess.bin 663e0531ac71c6c7c6d3bc4f1fac923bf69136f9786fa1da5c4ac25382aee54b
+  fetch https://github.com/Ciekce/stormphrax-nets/releases/download/undertown/undertown.nnue nets/stormphrax.nnue 04d651e078b7c7334709dbd772d40a23c0a5480e93e19521a03020c7d633f2cf
 fi

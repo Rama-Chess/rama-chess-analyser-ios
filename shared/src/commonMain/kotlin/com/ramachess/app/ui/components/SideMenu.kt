@@ -71,7 +71,7 @@ fun SideMenu(open: Boolean, onClose: () -> Unit, onEngines: () -> Unit, onCredit
             .statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Rama Chess Analyser", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = RamaDark)
+                    Text("Chess Analyser", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = RamaDark)
                     Text(if (Subscription.active) t("Pro · every engine") else t("Free · Stockfish 19"), fontSize = 13.sp,
                         color = if (Subscription.active) RamaGreen else IosLabelSecondary)
                 }

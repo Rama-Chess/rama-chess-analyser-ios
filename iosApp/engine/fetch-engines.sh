@@ -51,7 +51,13 @@ fetch_src() {
   rm -rf "$1" && mkdir -p "$1"
   curl -fsSL --retry 3 -L -o "$1.tar.gz" "https://github.com/$2/archive/$3.tar.gz"
   tar xzf "$1.tar.gz" -C "$1" --strip-components 1 && rm "$1.tar.gz"
-  if [ -n "${4:-}" ]; then (cd "$1" && GIT_CEILING_DIRECTORIES="$(cd .. && pwd)" git apply -p1 --whitespace=nowarn "$PWD/../patches/$4"); fi
+  if [ -n "${4:-}" ]; then
+    if ! (cd "$1" && GIT_CEILING_DIRECTORIES="$(cd .. && pwd)" git apply -p1 --whitespace=nowarn "$PWD/../patches/$4"); then
+      echo "--- patch $4 does not apply; what is there:"; f=$(grep -m1 '^+++ b/' "patches/$4" | cut -c7-)
+      ls -la "$1" | head; wc -c "$1/$f"; head -c 400 "$1/$f" | od -c | head -8; head -12 "patches/$4" | od -c | head -12
+      exit 1
+    fi
+  fi
   touch "$1/.rc-fetched-$3"
 }
 fetch_src berserk     jhonnold/berserk        8ae895a6151695be4a50d4fb65b0c131659c513a berserk-14-external-net.patch

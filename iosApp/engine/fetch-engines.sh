@@ -51,7 +51,7 @@ fetch_src() {
   rm -rf "$1" && mkdir -p "$1"
   curl -fsSL --retry 3 -L -o "$1.tar.gz" "https://github.com/$2/archive/$3.tar.gz"
   tar xzf "$1.tar.gz" -C "$1" --strip-components 1 && rm "$1.tar.gz"
-  if [ -n "${4:-}" ]; then (cd "$1" && patch -p1 --forward --silent < "../patches/$4"); fi
+  if [ -n "${4:-}" ]; then (cd "$1" && GIT_CEILING_DIRECTORIES="$(cd .. && pwd)" git apply -p1 --whitespace=nowarn "$PWD/../patches/$4"); fi
   touch "$1/.rc-fetched-$3"
 }
 fetch_src berserk     jhonnold/berserk        8ae895a6151695be4a50d4fb65b0c131659c513a berserk-14-external-net.patch

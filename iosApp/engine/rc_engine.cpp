@@ -56,6 +56,10 @@ extern "C" int rc_weiss_main(int argc, char *argv[]);
 extern "C" int rc_laser_main(int argc, char *argv[]);
 extern "C" int rc_arasan_main(int argc, char *argv[]);
 extern "C" int rc_rubichess_main(int argc, char *argv[]);
+extern "C" int rc_obsidian_main(int argc, char *argv[]);
+extern "C" int rc_alexandria_main(int argc, char *argv[]);
+extern "C" int rc_seer_main(int argc, char *argv[]);
+extern "C" int rc_igel_main(int argc, char *argv[]);
 
 namespace {
 
@@ -80,6 +84,10 @@ const EngineEntry kEngines[] = {
     {"laser", rc_laser_main},
     {"arasan", rc_arasan_main},
     {"rubichess", rc_rubichess_main},
+    {"obsidian", rc_obsidian_main},
+    {"alexandria", rc_alexandria_main},
+    {"seer", rc_seer_main},
+    {"igel", rc_igel_main},
 };
 
 const EngineEntry *findEngine(const char *name) {

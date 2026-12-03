@@ -48,7 +48,11 @@ private val IN_APP = mapOf(
     "libweiss.so" to "weiss",
     "liblaser.so" to "laser",
     "libarasan.so" to "arasan",
-    "librubichess.so" to "rubichess",      // Stockfish 19: its 98.5 MB net is downloaded once (Engines page)
+    "librubichess.so" to "rubichess",
+    "libobsidian.so" to "obsidian",
+    "libalexandria.so" to "alexandria",
+    "libseer.so" to "seer",
+    "libigel.so" to "igel",      // Stockfish 19: its 98.5 MB net is downloaded once (Engines page)
 )
 
 /** Nets packed in the app bundle (project.yml resources). */

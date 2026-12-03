@@ -154,4 +154,35 @@ build_engine rubichess rc_rubichess_main wrappers/rubichess.cpp rubichess/src \
   "-std=c++11 -DIS_64BIT -DUSE_ZLIB -DUSE_NEON -DUSE_ARM64 -DGITVER=\"20240817\" -DGITID=\"3e56589\" -I$PWD/rubichess/src/zlib" \
   '-DHAVE_UNISTD_H -include stdio.h' c $RU_SRCS   # stdio first: old zlib defines fdopen() as a macro on Apple
 
+# --- The SIMDe engines (x86 AVX2/SSE NNUE code mapped to NEON by SIMDe 0.8.2, MIT) ---------------------------
+SIMDE="-I$PWD/simde-0.8.2"
+
+# Obsidian 16 (GPL-3.0; Fathom MIT)
+OB_SRCS=$(cd obsidian/src && ls *.cpp | grep -v '^main.cpp$')
+# shellcheck disable=SC2086
+build_engine obsidian rc_obsidian_main wrappers/obsidian.cpp obsidian/src \
+  "-std=c++17 -fno-math-errno -funroll-loops -DOBSIDIAN_SIMDE -DNO_EMBED_NET -I$PWD/compat/obsidian $SIMDE" "" cxx \
+  $OB_SRCS fathom/src/tbprobe.c
+
+# Alexandria 9.1 (GPL-3.0)
+AX_SRCS=$(cd alexandria/src && ls *.cpp | grep -v '^main.cpp$')
+# shellcheck disable=SC2086
+build_engine alexandria rc_alexandria_main wrappers/alexandria.cpp alexandria/src \
+  "-std=c++2b -funroll-loops -DNO_EMBED_NET -DEVALFILE=\"none\" -DUSE_AVX2 -DUSE_SIMD -DALEXANDRIA_SIMDE -I$PWD/compat/alexandria $SIMDE" "" cxx \
+  $AX_SRCS
+
+# Seer 2.8 (GPL-3.0; Fathom MIT, incbin Unlicense)
+SE_SRCS=$(cd seer && ls src/*.cc src/search/*.cc src/chess/*.cc src/engine/*.cc | grep -v '^src/seer.cc$')
+# shellcheck disable=SC2086
+build_engine seer rc_seer_main wrappers/seer.cpp seer \
+  "-std=c++17 -DSEER_NO_EMBED_NET -fconstexpr-steps=1000000000 -DSEER_SIMDE_SSSE3 $SIMDE -I$PWD/seer/include -I$PWD/seer/incbin -I$PWD/seer/syzygy" "" cxx \
+  $SE_SRCS syzygy/tbprobe.cc
+
+# Igel 3.8 (GPL-3.0)
+IG_SRCS=$(cd igel/src && ls *.cpp | grep -v '^main.cpp$')
+# shellcheck disable=SC2086
+build_engine igel rc_igel_main wrappers/igel.cpp igel/src \
+  "-std=c++17 -funroll-loops -D_BTYPE=0 -DSYZYGY_SUPPORT=TRUE -DUSE_AVX2=1 -DIGEL_EXTERNAL_NET -DEVALFILE=\"none\" -I$PWD/compat/igel $SIMDE" "" cxx \
+  $IG_SRCS fathom/tbprobe.cpp
+
 ls -la "$OUT"/*.o

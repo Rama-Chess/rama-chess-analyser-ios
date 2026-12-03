@@ -79,6 +79,14 @@ fetch_src arasan      jdart1/arasan-chess     0c0bebd04b5e5b99560cfd0998fd1cc48a
 fetch_src arasan/src/syzygy jdart1/Fathom c9c6fef0dddc05d2e242c183acf5833149ab676d   # Arasan's submodule (Fathom, MIT)
 fetch_src rubichess   Matthies/RubiChess      3e56589fea1ab3a9e06796290cbd1e9f805bfc1b
 echo "engines ready: sf18 sf171 ethereal weiss laser arasan rubichess"
+# Engines whose NNUE code is written for x86 AVX2/SSE only: SIMDe 0.8.2 (MIT) maps those instructions to NEON,
+# through the small shim headers in compat/<engine>/ (the same as in Rama Chess for Android).
+fetch_src simde-0.8.2 simd-everywhere/simde  v0.8.2
+fetch_src obsidian    gab8192/Obsidian        2838ce52c1a3f997cb1175b360cd8c6b2ae6791c obsidian-16-external-net.patch
+fetch_src alexandria  PGG106/Alexandria       f49c4c2d081988ca36ac18378a42250f7601fcb0 alexandria-9.1.0-external-net.patch
+fetch_src seer        connormcmonigle/seer-nnue f9b341ea1ffc79fde5acf7e6f382c3a4e29a8e19 seer-2.8.0-external-net.patch
+fetch_src igel        vshcherbyna/igel        c33d6fbfa4962726228fa17180a563544ffa9f7d igel-external-net.patch
+echo "engines ready: obsidian alexandria seer igel (SIMDe 0.8.2)"
 
 # Nets for the CI self-test only, from each author's own release (sha256 = the ones the app checks).
 # The app itself downloads them from ramachess.com on first use (ramachess.com refuses data-centre machines).
@@ -95,4 +103,8 @@ if [ "${RC_TEST_NETS:-0}" = "1" ]; then
   fetch https://github.com/Matthies/NN/raw/main/nn-bc638d5ec9-20240730.nnue nets/rubichess.nnue bc638d5ec9f15e5de7a4d1c32f7208e4e7cf889e566d225309915ae38a6542b5
   cp arasan/network/arasanv8-20261005.nnue nets/arasan.nnue
   echo "1f98bc6c1ac615646d66d409e138225c56765ad0c1065f1ce20a22a56c631927  nets/arasan.nnue" | shasum -a 256 -c -
+  fetch https://github.com/gab8192/Obsidian-nets/releases/download/nets/net87perm.bin nets/obsidian.bin 26cc34cc2f8df06d2c0c0cc0c2fade6cd354326c5c73e363fa6284d3e3362b16
+  fetch https://github.com/connormcmonigle/seer-training/releases/download/0x35ddef41/q0x35ddef41.bin nets/seer.bin f2a63c40d58bc74e630fc40be9385fb5789d129f30aa2b98b024a0f8f78ec185
+  fetch https://github.com/vshcherbyna/igel/releases/download/0.8/6b953e78.standard nets/igel.nnue 6b953e786f925e9df8a641b170087aae1b40071bd3495ba3b91737756b9f06d3
+  # Alexandria: its nn.net is not published as a file (only inside the release binaries), so no CI net: compile only
 fi

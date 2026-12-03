@@ -101,6 +101,7 @@ int main(int argc, char **argv) {
         {"sf18", "EvalFile", "EvalFileSmall"}, {"sf171", "EvalFile", "EvalFileSmall"},
         {"ethereal", "", ""}, {"weiss", "", ""}, {"laser", "", ""},
         {"arasan", "NNUE file", ""}, {"rubichess", "NNUENetpath", ""},
+        {"obsidian", "EvalFile", ""}, {"alexandria", "EvalFile", ""}, {"seer", "QuantizedWeights", ""}, {"igel", "EvalFile", ""},
     };
     for (const Other &o : others) {
         std::string up;

@@ -58,6 +58,10 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
+        # purpose strings (Apple 90683): asked only when the user uses that feature
+        NSCameraUsageDescription: "Chess Analyser uses the camera only when you photograph a chess board to analyse the position."
+        NSMicrophoneUsageDescription: "Chess Analyser uses the microphone only when you speak a move or a note."
+        NSSpeechRecognitionUsageDescription: "Chess Analyser turns your spoken moves and notes into text."
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
         UIApplicationSceneManifest:

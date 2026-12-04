@@ -853,7 +853,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
             reply == null -> { showToast(t("No connection - try again")); thinkOn = false }
             reply.limited -> {
                 showToast(com.ramachess.app.ui.components.BotThinkLimit.usedUpMessage(bot = false))
-                thinkOn = false
+                thinkOn = false; upsellPro = true; upsell = true
             }
             else -> { thinkArt = reply.art; thinkFor = fen }
         }
@@ -862,7 +862,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
     // Looks left today for a free player (the server's count); null = Premium, no badge.
     LaunchedEffect(Unit) { com.ramachess.app.ui.components.BotThinkLimit.init(context); AnalyserThink.Prefs.load(context) }
     val sharedLeft = com.ramachess.app.ui.components.BotThinkLimit.left.collectAsState().value
-    val thinkLeft: Int? = if (com.ramachess.app.ui.components.BotThinkLimit.unlimited()) null else (AnalyserThink.lastLeft ?: sharedLeft)
+    val thinkLeft: Int? = if (com.ramachess.app.ui.components.BotThinkLimit.unlimited()) null else sharedLeft
     val hint = hintArrow?.takeIf { it.first == key }?.second
     val extraArrows = if (thinkOn || playColor != null) emptyList() else AnalyseEngines.ids.drop(1).mapIndexedNotNull { k, id ->
         extraBest[id]?.takeIf { it.first == curFen }?.second?.let { uciToArrow(it, engineColor(k + 1).copy(alpha = 0.85f)) }
@@ -2047,7 +2047,7 @@ internal fun ThinkingBar(on: Boolean, onToggle: () -> Unit) {
     val shared = com.ramachess.app.ui.components.BotThinkLimit.left.collectAsState().value
     val free = !com.ramachess.app.ui.components.BotThinkLimit.unlimited()
     // The server decides; its last word wins over the shared count of the bots' button.
-    val left = AnalyserThink.lastLeft ?: shared
+    val left = shared
     val shape = RoundedCornerShape(12.dp)
     val cyan = com.ramachess.app.ui.components.BotThink.CYAN
     Row(

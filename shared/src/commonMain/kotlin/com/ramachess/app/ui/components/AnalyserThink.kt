@@ -139,6 +139,8 @@ object AnalyserThink {
         val best = sorted.firstOrNull() ?: return@withContext null
         val key = fen + "|" + Prefs.arrows + Prefs.length + Prefs.tone + "|" + sorted.take(3).joinToString(";") { it.pvUci.take(8).joinToString(" ") + "/" + it.scoreText }
         synchronized(cache) { cache[key] }?.let { return@withContext Reply(it, null, true, false) }
+        // a new look counts for a free user (30 a day, owner dec04); a position seen before is free
+        if (!BotThinkLimit.tryUse()) return@withContext Reply(null, 0, false, true)
         val words = Prefs.length != "short"
         val full = Prefs.length == "full"
         val line = steps(fen, best.pvUci, if (full) 8 else maxOf(Prefs.arrows, 3))

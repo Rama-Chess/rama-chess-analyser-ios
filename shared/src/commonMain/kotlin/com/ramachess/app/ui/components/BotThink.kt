@@ -136,14 +136,33 @@ object BotThink {
 }
 
 /**
- * Rama Chess Analyser: the engine's thinking is drawn on the phone, so there is no daily counter here.
- * (The Rama Chess app meters a server feature with this object; this app keeps the same API.)
+ * Rama Chess Analyser: the engine's thinking is drawn on the phone; this counts the free looks per day
+ * (30, owner dec04). Same API as the Rama Chess app's object.
  */
 object BotThinkLimit {
-    private val _left = kotlinx.coroutines.flow.MutableStateFlow(Int.MAX_VALUE)
+    /** Owner dec04: "Make thinking 30 per day. Max unlimited." Free = 30 Thinking looks a day (local day), Pro = no limit. */
+    const val FREE_PER_DAY = 30
+    private const val P = "rama_think_limit"
+    private var prefs: android.content.SharedPreferences? = null
+    private val _left = kotlinx.coroutines.flow.MutableStateFlow(FREE_PER_DAY)
     val left: kotlinx.coroutines.flow.StateFlow<Int> = _left
-    fun init(context: android.content.Context) {}
-    fun unlimited(): Boolean = true
-    fun tryUse(): Boolean = true
-    fun usedUpMessage(bot: Boolean): String = ""
+    private fun today(): String = jcompat.time.LocalDate.now(jcompat.time.ZoneId.systemDefault()).toString()
+    private fun used(): Int = prefs?.let { if (it.getString("day", "") == today()) it.getInt("used", 0) else 0 } ?: 0
+    fun init(context: android.content.Context) {
+        if (prefs == null) prefs = context.getSharedPreferences(P, android.content.Context.MODE_PRIVATE)
+        _left.value = (FREE_PER_DAY - used()).coerceAtLeast(0)
+    }
+    fun unlimited(): Boolean = com.ramachess.app.data.SessionManager.isPremium
+    /** One look (a new position); false = today's free looks are used up. */
+    fun tryUse(): Boolean {
+        if (unlimited()) return true
+        val u = used()
+        if (u >= FREE_PER_DAY) { _left.value = 0; return false }
+        prefs?.edit()?.putString("day", today())?.putInt("used", u + 1)?.apply()
+        _left.value = (FREE_PER_DAY - u - 1).coerceAtLeast(0)
+        return true
+    }
+    fun usedUpMessage(bot: Boolean): String =
+        com.ramachess.app.i18n.t("You used today's {0} free Thinking looks. Pro: unlimited.", "$FREE_PER_DAY")
 }
+

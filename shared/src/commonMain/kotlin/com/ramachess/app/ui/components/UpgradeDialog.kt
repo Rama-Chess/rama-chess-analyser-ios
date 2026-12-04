@@ -40,7 +40,6 @@ fun UpgradeDialog(
             if (!Subscription.busy) { Subscription.busy = true; Subscription.purchase() }
         },
         primaryEnabled = !Subscription.busy,
-        secondary = t("Restore purchase") to { Subscription.restore() },
     ) {
         listOf(
             t("No limit: all 30 engines at the same time"),

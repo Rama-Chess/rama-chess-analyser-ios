@@ -23,7 +23,8 @@ object PlanCaps {
     data class Values(val enginesAtOnce: Int?, val thinkPerDay: Int?, val premiumEngines: Set<String>,
                       val eveEngines: Set<String>, val legacyEngines: Set<String>)
     const val ALL = "*"
-    val FREE_VALUES = Values(1, null, emptySet(), setOf("Stockfish"), emptySet())
+    // owner dec04: "free version: user can add up to 2 engines" - any engines, 2 at once; Pro = no limit
+    val FREE_VALUES = Values(2, null, setOf(ALL), setOf(ALL), setOf(ALL))
     val MAX_VALUES = Values(null, null, setOf(ALL), setOf(ALL), setOf(ALL))
     val PRO_VALUES: Values get() = MAX_VALUES
     val LITE_VALUES: Values get() = FREE_VALUES

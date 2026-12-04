@@ -43,10 +43,10 @@ fun UpgradeDialog(
         secondary = t("Restore purchase") to { Subscription.restore() },
     ) {
         listOf(
-            t("Leela Chess Zero and every other engine"),
+            t("No limit: all 30 engines at the same time"),
             t("Every CPU core of your phone"),
             t("Maximum hash memory your phone allows"),
-            t("Several engines at the same time"),
+            t("Deeper game review"),
         ).forEach { line ->
             Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.CheckCircle, null, tint = RamaGreen, modifier = Modifier.size(18.dp))
@@ -55,7 +55,7 @@ fun UpgradeDialog(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(t("Free: Stockfish with 2 threads and 256 MB."), color = IosLabelSecondary, fontSize = 13.sp)
+        Text(t("Free: any 2 engines at once, 2 threads and 256 MB."), color = IosLabelSecondary, fontSize = 13.sp)
         Subscription.lastError?.let { Text(it, color = RamaRed, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
         Spacer(Modifier.height(8.dp))
         // App Store rule 3.1.2: price, period, auto-renew, and the terms + privacy links next to the button.

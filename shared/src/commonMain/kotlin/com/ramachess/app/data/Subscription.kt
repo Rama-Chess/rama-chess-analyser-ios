@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Free: Stockfish only, 2 threads, 256 MB hash. Pro (monthly subscription): every engine, every core, the most memory the
+ * Free: any 2 engines at once (owner dec04), 2 threads, 256 MB hash. Pro (monthly subscription): every engine, every core, the most memory the
  * phone allows. The platform (StoreKit 2 on iPhone) sets [active]; nothing here talks to a server.
  */
 object Subscription {

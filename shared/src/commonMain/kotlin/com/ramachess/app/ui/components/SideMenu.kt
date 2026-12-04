@@ -72,7 +72,7 @@ fun SideMenu(open: Boolean, onClose: () -> Unit, onEngines: () -> Unit, onCredit
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Chess Analyser", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = RamaDark)
-                    Text(if (Subscription.active) t("Pro · every engine") else t("Free · Stockfish 19"), fontSize = 13.sp,
+                    Text(if (Subscription.active) t("Pro · every engine") else t("Free · 2 engines"), fontSize = 13.sp,
                         color = if (Subscription.active) RamaGreen else IosLabelSecondary)
                 }
                 Box(Modifier.size(36.dp).clip(CircleShape).background(IosFill).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
@@ -89,8 +89,8 @@ fun SideMenu(open: Boolean, onClose: () -> Unit, onEngines: () -> Unit, onCredit
                 if (Subscription.active) {
                     MenuRow(Icons.Filled.WorkspacePremium, t("Pro is active"), t("Manage or cancel in the App Store"), tint = RamaGreen) { Subscription.manage() }
                 } else {
-                    MenuRow(Icons.Filled.WorkspacePremium, t("Get Pro · all engines"),
-                        t("{0} · every engine, all cores", Subscription.storePrice ?: Subscription.PRICE_TEXT), tint = RamaGreen) { showPro = true }
+                    MenuRow(Icons.Filled.WorkspacePremium, t("Get Pro · unlimited engines"),
+                        t("{0} · no engine limit, all cores", Subscription.storePrice ?: Subscription.PRICE_TEXT), tint = RamaGreen) { showPro = true }
                 }
                 MenuDivider()
                 MenuRow(Icons.Filled.Restore, t("Restore Purchases"), t("Bought before? Get Pro back on this iPhone")) {

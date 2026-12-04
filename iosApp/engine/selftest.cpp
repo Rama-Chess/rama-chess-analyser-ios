@@ -102,7 +102,7 @@ int main(int argc, char **argv) {
         {"ethereal", "", ""}, {"weiss", "", ""}, {"laser", "", ""},
         {"arasan", "NNUE file", ""}, {"rubichess", "NNUENetpath", ""},
         {"obsidian", "EvalFile", ""}, {"alexandria", "EvalFile", ""}, {"seer", "QuantizedWeights", ""}, {"igel", "EvalFile", ""},
-        {"rodent", "", ""}, {"xiphos", "", ""}, {"demolito", "", ""}, {"winter", "", ""}, {"texel", "", ""},
+        {"rodent", "", ""}, {"xiphos", "", ""}, /* demolito: off, arm64 crash in pos_see */ {"winter", "", ""}, {"texel", "", ""},
         {"marvin", "", ""}, {"patricia", "", ""}, {"smallbrain", "", ""}, {"altair", "", ""},
         {"halogen", "EvalFile", ""}, {"renegade", "EvalFile", ""}, {"minic", "NNUEFile", ""},
     };

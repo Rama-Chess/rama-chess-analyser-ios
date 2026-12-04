@@ -55,7 +55,7 @@ private val IN_APP = mapOf(
     "libigel.so" to "igel",
     "librodent.so" to "rodent",
     "libxiphos.so" to "xiphos",
-    "libdemolito.so" to "demolito",
+    // "libdemolito.so" to "demolito",   // off (dec04): crash in pos_see on arm64 (self-test Bus error), x86 fine - fix first
     "libwinter.so" to "winter",
     "libtexel.so" to "texel",
     "libmarvin.so" to "marvin",

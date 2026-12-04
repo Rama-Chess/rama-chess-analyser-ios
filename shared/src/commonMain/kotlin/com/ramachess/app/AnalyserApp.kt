@@ -36,6 +36,8 @@ object AppStartup {
         com.ramachess.app.data.CloudBackup.store = runCatching { com.ramachess.app.data.platformCloudStore() }.getOrNull()
         com.ramachess.app.data.CloudBackup.restore()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            // owner dec04: "Chess pieces sound is not coming" - the move / capture / check sounds were never loaded here
+            try { com.ramachess.app.engine.SoundManager.init(context) } catch (_: Throwable) { }
             try {
                 StockfishEngine.getInstance(context)
             } catch (_: Throwable) { /* the screen shows "engine not available" */ }

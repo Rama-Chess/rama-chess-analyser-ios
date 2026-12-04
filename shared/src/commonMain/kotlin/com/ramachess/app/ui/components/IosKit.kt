@@ -233,7 +233,7 @@ fun IosNavBar(
     onBack: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
-    Box(Modifier.fillMaxWidth().background(IosCard)) {   // no statusBarsPadding: the app's Scaffold already reserves the status bar (see AiHeader)
+    Box(Modifier.fillMaxWidth().background(IosCard).appTopBarPadding()) {   // Analyser (dec04): no Scaffold reserves the status bar here, so the bar does it (Back sat on the clock)
         Box(Modifier.fillMaxWidth().height(44.dp)) {
             if (onBack != null) Box(Modifier.align(Alignment.CenterStart).padding(start = 8.dp)) { IosBackButton(onBack) }
             // A long title (a game "White vs Black") stays between the back button and the right side

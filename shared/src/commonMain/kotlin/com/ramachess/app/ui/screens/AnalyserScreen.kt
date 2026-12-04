@@ -66,6 +66,7 @@ import com.ramachess.app.data.SessionManager
 import com.ramachess.app.data.remote.QuotaApi
 import com.ramachess.app.engine.*
 import com.ramachess.app.navigation.NavRoutes
+import com.ramachess.app.ui.components.appTopBarPadding
 import com.ramachess.app.ui.components.BoardArrow
 import com.ramachess.app.ui.components.AnalyserThink
 import com.ramachess.app.ui.components.ChessBoardAuto
@@ -949,8 +950,8 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
     // landscape, where the board is sized by the height it can have instead of the width.
     val analyserHeader: @Composable () -> Unit = {
             // Header (dec03: below the status bar / notch - the analyser app has no Scaffold reserving it)
-            Column(Modifier.fillMaxWidth().background(IosCard).statusBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = if (wideAnalyser) 4.dp else 6.dp, bottom = if (wideAnalyser) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().background(IosCard).appTopBarPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 2.dp, bottom = if (wideAnalyser) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 // owner dec03: a ☰ menu icon beside the title opens the side menu (Pieces & Board, Pro, Credits, Dark/Light)
                 HeaderIcon(Icons.Filled.Menu) { com.ramachess.app.ui.components.SideMenuState.isOpen = true }
                 Spacer(Modifier.width(6.dp))

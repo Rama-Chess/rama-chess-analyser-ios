@@ -215,7 +215,7 @@ build_engine altair rc_altair_main wrappers/altair.cpp altair/src "-std=c++20 -i
 # --- Renegade 1.3.1 (MIT, Krisztian Peocz): net from a file (EvalFile); NEON output layer in our patch ----------
 RG_SRCS="Board.cpp Engine.cpp Histories.cpp Magics.cpp Neural.cpp Position.cpp Reporting.cpp Search.cpp Transpositions.cpp Utils.cpp"
 # shellcheck disable=SC2086
-build_engine renegade rc_renegade_main wrappers/renegade.cpp renegade/Renegade "-std=c++20 -funroll-loops -DRENEGADE_EXTERNAL_NET" "" cxx $RG_SRCS
+build_engine renegade rc_renegade_main wrappers/renegade.cpp renegade/Renegade "-std=c++20 -funroll-loops -DRENEGADE_EXTERNAL_NET -DRC_NO_STD_FORMAT" "" cxx $RG_SRCS
 
 # --- Minic 3.46 (GPL-3.0, Vivien Clauzon; Fathom MIT): generic C++ + -fopenmp-simd (as Minic's own Mac/Android builds);
 #     no embedded net: NNUEFile option, hand-made evaluation without it

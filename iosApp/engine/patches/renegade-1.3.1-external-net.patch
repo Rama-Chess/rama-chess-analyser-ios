@@ -1,26 +1,3 @@
-diff --git a/Renegade/Datagen.cpp b/Renegade/Datagen.cpp
-index 2f60312..6112c4b 100644
---- a/Renegade/Datagen.cpp
-+++ b/Renegade/Datagen.cpp
-@@ -1,4 +1,5 @@
- #include "Datagen.h"
-+#include <cstdio>
- 
- // Display things ---------------------------------------------------------------------------------
- 
-@@ -295,9 +296,9 @@ void SelfPlay(const std::string filename) {
- 				const int avgNodes = Nodes.load(std::memory_order_relaxed) / positions;
- 				const float avgDepths = static_cast<float>(Depths.load(std::memory_order_relaxed)) / positions;
- 
--				const std::string outcomeString = std::format("Outcomes: {:.1f}% - {:.1f}% - {:.1f}%", whiteWinRate, drawRate, blackWinRate);
--				const std::string lengthString = std::format("Avg. game length: {:.1f} plies", avgPlies);
--				const std::string depthString = std::format("Avg. depth: {:.2f}", avgDepths);
-+				const std::string outcomeString = ([&]{ char b[96]; std::snprintf(b, sizeof(b), "Outcomes: %.1f%% - %.1f%% - %.1f%%", (double)whiteWinRate, (double)drawRate, (double)blackWinRate); return std::string(b); }());
-+				const std::string lengthString = ([&]{ char b[64]; std::snprintf(b, sizeof(b), "Avg. game length: %.1f plies", (double)avgPlies); return std::string(b); }());
-+				const std::string depthString = ([&]{ char b[64]; std::snprintf(b, sizeof(b), "Avg. depth: %.2f", (double)avgDepths); return std::string(b); }());
- 				const std::string nodesString = std::format("Avg. nodes: {}", avgNodes);
- 
- 				cout << Console::Gray;
 diff --git a/Renegade/Engine.cpp b/Renegade/Engine.cpp
 index a4bfd36..df2ec3d 100644
 --- a/Renegade/Engine.cpp
@@ -192,50 +169,15 @@ index c32b1e7..c766119 100644
  	}
  };
 diff --git a/Renegade/Reporting.cpp b/Renegade/Reporting.cpp
-index 073f4a8..c02a7f6 100644
+index 073f4a8..f57a55e 100644
 --- a/Renegade/Reporting.cpp
 +++ b/Renegade/Reporting.cpp
-@@ -1,4 +1,8 @@
- #include "Reporting.h"
-+#include <cstdio>
-+
-+// iOS port: floating-point std::format needs iOS 16.3+ (std::to_chars for double); printf is used for the few decimals
-+static std::string RcFmtF(const char* fmt, double v) { char b[64]; std::snprintf(b, sizeof(b), fmt, v); return b; }
- 
- // Result structure -------------------------------------------------------------------------------
- 
-@@ -72,6 +76,7 @@ void PrintInfo(const Results& r) {
+@@ -72,7 +72,7 @@ void PrintInfo(const Results& r) {
  // Printing current search results ----------------------------------------------------------------
  
  void PrintPretty([[maybe_unused]] const Results& r) {
-+
- #if __cpp_lib_format
+-#if __cpp_lib_format
++#if __cpp_lib_format && !defined(RC_NO_STD_FORMAT)   // iOS port: std::format pulls in floating-point to_chars (iOS 16.3+); pretty console output only
  
  	// Basic search information:
-@@ -81,7 +86,7 @@ void PrintPretty([[maybe_unused]] const Results& r) {
- 	const std::string outputNodes = Console::FormatInteger(r.nodes);
  
- 	const std::string outputTime = [&] {
--		if (r.time < 60000) return std::format("{:>5.2f}s", r.time / 1000.0);
-+		if (r.time < 60000) return RcFmtF("%5.2fs", r.time / 1000.0);
- 		const int seconds = r.time / 1000;
- 		const auto [m, s] = std::div(seconds, 60);
- 		return std::format("{}m{:02d}s", m, s);
-@@ -91,7 +96,7 @@ void PrintPretty([[maybe_unused]] const Results& r) {
- 
- 	const std::string outputNps = [&] {
- 		if (r.threads == 1) return std::format("{:>4d}knps", r.nps / 1000);
--		else return std::format("{:>4.1f}mnps", r.nps / 1e6);
-+		else return RcFmtF("%4.1fmnps", r.nps / 1e6);
- 	}();
- 
- 	const std::string outputSearch = std::format(" {}{} {}{:>13} {:>7} {:>9}  h={}%  {}->",
-@@ -111,7 +116,7 @@ void PrintPretty([[maybe_unused]] const Results& r) {
- 
- 	const std::string outputScore = [&] {
- 		if (!IsMateScore(normalizedScore)) {
--			return std::format("  {}{:>+5.2f}", scoreColor, normalizedScore / 100.0);
-+			return "  " + scoreColor + RcFmtF("%+5.2f", normalizedScore / 100.0);
- 		}
- 		else {
- 			const int movesToMate = (MateEval - std::abs(normalizedScore) + 1) / 2;

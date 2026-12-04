@@ -77,8 +77,20 @@ fetch_src weiss       TerjeKir/weiss          0db49c7270f5c6286a983390a5ea2780e1
 fetch_src laser       jeffreyan11/laser-chess-engine 96bfbdba8d064442626e1bb23e02473a46559a2e
 fetch_src arasan      jdart1/arasan-chess     0c0bebd04b5e5b99560cfd0998fd1cc48a97f8a9 arasan-26.1-no-exit-without-net.patch
 fetch_src arasan/src/syzygy jdart1/Fathom c9c6fef0dddc05d2e242c183acf5833149ab676d   # Arasan's submodule (Fathom, MIT)
-fetch_src rubichess   Matthies/RubiChess      3e56589fea1ab3a9e06796290cbd1e9f805bfc1b
+fetch_src rubichess   Matthies/RubiChess      3e56589fea1ab3a9e06796290cbd1e9f805bfc1b rubichess-20240817-alloc-threads-null-cache.patch
 echo "engines ready: sf18 sf171 ethereal weiss laser arasan rubichess"
+fetch_src rodent      nescitus/rodent-iv      e8d84c8c8c189a1cf4eb27c578fc573af3b916d2 rodent-iv-embedded.patch
+fetch_src xiphos      milostatarevic/xiphos   e7ba1a4d44a59c3fa076666a3814f2487153a8a5 xiphos-0.6-portable.patch
+fetch_src demolito    lucasart/Demolito       5b0da457adc5053d4c968198cb6e36a6af131933 demolito-20211004-explicit-init.patch
+fetch_src texel       peterosterlund2/texel   bd5698c67f3c1841db623296cfd49d4a37abd5a3 texel-1.12-main-return.patch
+fetch_src marvin      bmdanielsson/marvin-chess e87a148d611ddc3fcbcf0c7a0d16d6d0e76a5161
+fetch_src halogen     KierenP/Halogen         fa6d24a5423a20b4530723cd0f6f76d4da0581d8 halogen-16-external-net.patch
+fetch_src smallbrain  Disservin/Smallbrain    f1192fbafd94cf16035548effb3fc9cab6570f17 smallbrain-7.0.0-reentry.patch
+fetch_src altair      Alex2262/AltairChessEngine 9b52e0e14963acf6409cc183fda01455d8059b7b
+fetch_src renegade    pkrisz99/Renegade       bb590fdff3d6f9763ad6aed040ee53c89faea507 renegade-1.3.1-external-net.patch
+fetch_src minic       tryingsomestuff/Minic   1e7c0ecb31e06e4bd80d14e529c3dcf01d120c2f minic-3.46-no-powercap-throw.patch
+fetch_src minic/Fathom jdart1/Fathom          f08df228fcc62883a577ce66d4d72473f608aadd   # Minic's submodule (Fathom, MIT); after minic (a re-fetch of minic deletes it)
+echo "engines ready: rodent xiphos demolito texel marvin halogen smallbrain altair renegade minic"
 # Engines whose NNUE code is written for x86 AVX2/SSE only: SIMDe 0.8.2 (MIT) maps those instructions to NEON,
 # through the small shim headers in compat/<engine>/ (the same as in Rama Chess for Android).
 fetch_src simde-0.8.2 simd-everywhere/simde  v0.8.2
@@ -86,7 +98,9 @@ fetch_src obsidian    gab8192/Obsidian        2838ce52c1a3f997cb1175b360cd8c6b2a
 fetch_src alexandria  PGG106/Alexandria       f49c4c2d081988ca36ac18378a42250f7601fcb0 alexandria-9.1.0-external-net.patch
 fetch_src seer        connormcmonigle/seer-nnue f9b341ea1ffc79fde5acf7e6f382c3a4e29a8e19 seer-2.8.0-external-net.patch
 fetch_src igel        vshcherbyna/igel        c33d6fbfa4962726228fa17180a563544ffa9f7d igel-external-net.patch
-echo "engines ready: obsidian alexandria seer igel (SIMDe 0.8.2)"
+fetch_src winter      rosenthj/Winter         456b1393a939ae497990052fdda757b24d6bb38d winter-5.0-reentry.patch
+fetch_src patricia    Adam-Kulju/Patricia     f1ee4273c6e6068bd6ec0d53ca91c1c391543f85 patricia-5.1-rama.patch
+echo "engines ready: obsidian alexandria seer igel winter patricia (SIMDe 0.8.2)"
 
 # Nets for the CI self-test only, from each author's own release (sha256 = the ones the app checks).
 # The app itself downloads them from ramachess.com on first use (ramachess.com refuses data-centre machines).
@@ -106,5 +120,8 @@ if [ "${RC_TEST_NETS:-0}" = "1" ]; then
   fetch https://github.com/gab8192/Obsidian-nets/releases/download/nets/net87perm.bin nets/obsidian.bin 26cc34cc2f8df06d2c0c0cc0c2fade6cd354326c5c73e363fa6284d3e3362b16
   fetch https://github.com/connormcmonigle/seer-training/releases/download/0x35ddef41/q0x35ddef41.bin nets/seer.bin f2a63c40d58bc74e630fc40be9385fb5789d129f30aa2b98b024a0f8f78ec185
   fetch https://github.com/vshcherbyna/igel/releases/download/0.8/6b953e78.standard nets/igel.nnue 6b953e786f925e9df8a641b170087aae1b40071bd3495ba3b91737756b9f06d3
+  fetch https://github.com/KierenP/Halogen-Networks/releases/download/150521a9/150521a9.nn nets/halogen.nn 150521a9957beb7fe90395dd5b134f75cde4e6dfc95e5d5fdee80031e7c7c9cb
+  fetch https://raw.githubusercontent.com/pkrisz99/Renegade/bb590fdff3d6f9763ad6aed040ee53c89faea507/Renegade/renegade-net-36.bin nets/renegade.bin 87cefa667e1cc99f181a8f7987e97de48c697fb51d13a9b80883275c38ec0a5c
+  # Minic: its net is 151 MB, so CI tests Minic with its hand-made evaluation (RC_NET_MINIC=-); the app downloads the net
   # Alexandria: its nn.net is not published as a file (only inside the release binaries), so no CI net: compile only
 fi

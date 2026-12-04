@@ -1,0 +1,37 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index 03735e3..93ecc5a 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -22,4 +22,5 @@ int main(int argc, char **argv)
+ 
+     UCI communication = UCI();
+     communication.uciLoop(argc, argv);
++    return 0; // Rama Chess: needed once main() is renamed (falling off a non-main function is undefined)
+ }
+\ No newline at end of file
+diff --git a/src/syzygy/Fathom/src/tbprobe.cpp b/src/syzygy/Fathom/src/tbprobe.cpp
+index dc76975..2ce8ff4 100644
+--- a/src/syzygy/Fathom/src/tbprobe.cpp
++++ b/src/syzygy/Fathom/src/tbprobe.cpp
+@@ -1002,6 +1002,8 @@ void tb_free(void)
+   tb_init("");
+   free(pieceEntry);
+   free(pawnEntry);
++  pieceEntry = NULL; // Rama Chess: main() may run again in the same process, then tb_init() allocates them anew
++  pawnEntry = NULL;
+ }
+ 
+ static const int8_t OffDiag[] = {
+diff --git a/src/thread.cpp b/src/thread.cpp
+index 2f4a849..e3145b1 100644
+--- a/src/thread.cpp
++++ b/src/thread.cpp
+@@ -2,6 +2,8 @@
+ 
+ #include "thread.h"
+ 
++#include <functional> // std::ref (Rama Chess: libc++ does not bring it in through <thread>)
++
+ extern std::atomic_bool UCI_FORCE_STOP;
+ 
+ void Thread::start_thinking()

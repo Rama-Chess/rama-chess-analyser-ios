@@ -1,0 +1,318 @@
+diff --git a/src/network/network.cpp b/src/network/network.cpp
+index c543414..cd96a78 100644
+--- a/src/network/network.cpp
++++ b/src/network/network.cpp
+@@ -6,7 +6,16 @@
+ #include "network/accumulator.hpp"
+ #include "network/arch.hpp"
+ #include "network/inference.hpp"
++#ifndef HALOGEN_EXTERNAL_NET
+ #include "third-party/incbin/incbin.h"
++#else
++#define HALOGEN_VERBATIM_NO_MAIN
++#include "tools/verbatim.cpp"
++#include <filesystem>
++#include <fstream>
++#include <memory>
++#include <string>
++#endif
+ 
+ #include <algorithm>
+ #include <bit>
+@@ -24,6 +33,7 @@
+ namespace NN
+ {
+ 
++#ifndef HALOGEN_EXTERNAL_NET
+ #undef INCBIN_ALIGNMENT
+ #define INCBIN_ALIGNMENT 64
+ INCBIN(Net, EVALFILE);
+@@ -41,6 +51,52 @@ const network& net = reinterpret_cast<const network&>(*gNetData);
+     return true;
+ }();
+ 
++bool network_loaded()
++{
++    return true;
++}
++#else
++// Rama Chess: the official net file (KierenP/Halogen-Networks, the raw trainer output) is read from the path in the
++// UCI option EvalFile and converted here, the same conversion tools/verbatim.cpp does at build time.
++// Zero-filled until then (bss: no memory is used before the net is loaded).
++alignas(64) network loaded_net;
++const network& net = loaded_net;
++bool net_is_loaded = false;
++
++bool network_loaded()
++{
++    return net_is_loaded;
++}
++
++bool load_network(const std::string& path, std::string& error)
++{
++    std::error_code ec;
++    auto size = std::filesystem::file_size(path, ec);
++    if (ec)
++    {
++        error = "cannot open file";
++        return false;
++    }
++    if (size != sizeof(raw_network))
++    {
++        error = "wrong size " + std::to_string(size) + " (expected " + std::to_string(sizeof(raw_network)) + ")";
++        return false;
++    }
++    auto raw = std::make_unique<raw_network>();
++    std::ifstream in(path, std::ios::binary);
++    if (!in.read(reinterpret_cast<char*>(raw.get()), sizeof(raw_network)))
++    {
++        error = "read error";
++        return false;
++    }
++    auto converted = convert_raw_network(*raw);
++    raw.reset();
++    loaded_net = *converted;
++    net_is_loaded = true;
++    return true;
++}
++#endif
++
+ int get_king_bucket(Square king_sq, Side view)
+ {
+     king_sq = view == WHITE ? king_sq : flip_square_vertical(king_sq);
+diff --git a/src/network/network.h b/src/network/network.h
+index ea26dcd..ff7a308 100644
+--- a/src/network/network.h
++++ b/src/network/network.h
+@@ -8,12 +8,20 @@
+ #include <array>
+ #include <cstdint>
+ #include <cstring>
++#include <string>
+ 
+ class Move;
+ 
+ namespace NN
+ {
+ 
++// Rama Chess: false until a net is loaded (always true with the embedded net)
++bool network_loaded();
++#ifdef HALOGEN_EXTERNAL_NET
++// reads the official (raw) net file and converts it; on failure the old net stays and [error] says why
++bool load_network(const std::string& path, std::string& error);
++#endif
++
+ // represents a single input on one accumulator side
+ struct Input
+ {
+diff --git a/src/search/cuckoo.cpp b/src/search/cuckoo.cpp
+index 04b33ef..9122d58 100644
+--- a/src/search/cuckoo.cpp
++++ b/src/search/cuckoo.cpp
+@@ -62,6 +62,10 @@ void init()
+     // loop through all valid and reversible moves. The only reversible moves are QUIET non-pawn moves. We can half the
+     // table size by considering from-to and to-from as the same move. It is known that we expect exactly 3668 moves.
+ 
++    // Rama Chess: main() can run more than once in one process; inserting the same moves twice would fill the table
++    table.fill(0);
++    move_table.fill(Move {});
++
+     [[maybe_unused]] int count = 0;
+ 
+     for (int i = 0; i < N_PIECES; i++)
+diff --git a/src/tools/verbatim.cpp b/src/tools/verbatim.cpp
+index 9687954..3bec900 100644
+--- a/src/tools/verbatim.cpp
++++ b/src/tools/verbatim.cpp
+@@ -242,8 +242,28 @@ auto transpose_l2_weights(const decltype(raw_network::l2_weight)& input)
+     return output;
+ }
+ 
++// Rama Chess: the conversion as a function, so the engine can do it itself when it loads the official net file
++// (HALOGEN_EXTERNAL_NET). The result depends on the SIMD build flags, exactly as for the embedded net.
++inline std::unique_ptr<network> convert_raw_network(const raw_network& raw)
++{
++    auto [ft_weight, ft_bias, l1_weight] = shuffle_ft_neurons(raw.ft_weight, raw.ft_bias, raw.l1_weight);
++    auto [ft_weight2, ft_bias2] = adjust_for_packus(*ft_weight, *ft_bias);
++    ft_weight.reset();
++    auto final_net = std::make_unique<network>();
++    final_net->ft_weight = *ft_weight2;
++    final_net->ft_bias = *ft_bias2;
++    final_net->l1_weight = *cast_l1_weight_int8(*interleave_for_l1_sparsity(*l1_weight));
++    final_net->l1_bias = *cast_l1_bias_int32(*rescale_l1_bias(raw.l1_bias));
++    final_net->l2_weight = *transpose_l2_weights(raw.l2_weight);
++    final_net->l2_bias = raw.l2_bias;
++    final_net->l3_weight = raw.l3_weight;
++    final_net->l3_bias = raw.l3_bias;
++    return final_net;
++}
++
+ }
+ 
++#ifndef HALOGEN_VERBATIM_NO_MAIN
+ using namespace NN;
+ 
+ int main(int argc, char* argv[])
+@@ -281,4 +301,5 @@ int main(int argc, char* argv[])
+     out.write(reinterpret_cast<const char*>(final_net.get()), sizeof(network));
+ 
+     std::cout << "Created embedded network" << std::endl;
+-}
+\ No newline at end of file
++}
++#endif
+\ No newline at end of file
+diff --git a/src/uci/options.h b/src/uci/options.h
+index 8a894ad..8bdc80d 100644
+--- a/src/uci/options.h
++++ b/src/uci/options.h
+@@ -212,7 +212,11 @@ struct StringOption
+     auto handler()
+     {
+         auto action = [this](auto val) { return invoke_with_optional_validation(on_change, val); };
++#ifdef HALOGEN_EXTERNAL_NET
++        return Consume { name, Consume { "value", RestOfCommand { std::move(action) } } };
++#else
+         return Consume { name, Consume { "value", NextToken { std::move(action) } } };
++#endif
+     }
+ 
+     void set_default()
+diff --git a/src/uci/parse.h b/src/uci/parse.h
+index ec831d8..758cfcf 100644
+--- a/src/uci/parse.h
++++ b/src/uci/parse.h
+@@ -149,6 +149,27 @@ struct NextToken
+ };
+ 
+ // Reads until the first occurance of the token and passes the substr to the callback
++// Rama Chess: hands the whole rest of the command to the callback (file paths with spaces)
++template <typename T>
++struct RestOfCommand
++{
++    RestOfCommand(T&& callback)
++        : callback_(std::move(callback))
++    {
++    }
++
++    template <typename... Ctx>
++    bool operator()(std::string_view& command, Ctx&&... ctx)
++    {
++        auto token = command;
++        command = "";
++        return invoke_with_optional_validation(callback_, token, std::forward<Ctx>(ctx)...);
++    }
++
++private:
++    T callback_;
++};
++
+ template <typename T>
+ struct TokensUntil
+ {
+diff --git a/src/uci/uci.cpp b/src/uci/uci.cpp
+index 5cad8c4..db14b2a 100644
+--- a/src/uci/uci.cpp
++++ b/src/uci/uci.cpp
+@@ -211,6 +211,11 @@ uint64_t PerftDivide(int depth, GameState& position, bool check_legality)
+ 
+ void Uci::handle_bench(const SearchLimits& limits)
+ {
++    if (!require_network())
++    {
++        return;
++    }
++
+     Timer timer;
+ 
+     uint64_t nodeCount = 0;
+@@ -261,6 +266,9 @@ auto Uci::options_handler()
+         SpinOption { "Threads", 1, 1, 1024, [this](auto value) { handle_setoption_threads(value); } },
+         SpinOption { "MultiPV", 1, 1, MAX_LEGAL_MOVES, [this](auto value) { handle_setoption_multipv(value); } },
+         StringOption { "SyzygyPath", "<empty>", [this](auto value) { handle_setoption_syzygy_path(value); } },
++#ifdef HALOGEN_EXTERNAL_NET
++        StringOption { "EvalFile", "<empty>", [this](auto value) { handle_setoption_evalfile(value); } },
++#endif
+         ComboOption {
+             "OutputLevel", OutputLevel::Default, [this](auto value) { handle_setoption_output_level(value); } },
+ 
+@@ -471,8 +479,52 @@ void Uci::handle_position_startpos()
+     position = GameState::starting_position();
+ }
+ 
++#ifdef HALOGEN_EXTERNAL_NET
++void Uci::handle_setoption_evalfile(std::string_view value)
++{
++    if (value.empty() || value == "<empty>")
++    {
++        return;
++    }
++    std::string path(value);
++    std::string error;
++    bool ok = NN::load_network(path, error);
++    if (ok)
++    {
++        search_thread_pool.reset_new_game(); // no accumulator of the old net stays in a cache
++    }
++    std::lock_guard io { output_mutex };
++    if (ok)
++    {
++        std::cout << "info string EvalFile loaded: " << path << std::endl;
++    }
++    else
++    {
++        std::cout << "info string ERROR: EvalFile " << path << ": " << error << std::endl;
++    }
++}
++#endif
++
++bool Uci::require_network()
++{
++    if (NN::network_loaded())
++    {
++        return true;
++    }
++    std::lock_guard io { output_mutex };
++    std::cout << "info string ERROR: no network loaded, send setoption name EvalFile value <path>" << std::endl;
++    return false;
++}
++
+ void Uci::handle_go(const SearchLimits& limits)
+ {
++    if (!require_network())
++    {
++        std::lock_guard io { output_mutex };
++        std::cout << "bestmove 0000" << std::endl;
++        return;
++    }
++
+     // TODO: we could do this before the go command to save time
+     search_thread_pool.set_position(position);
+ 
+@@ -651,6 +703,11 @@ void Uci::handle_spsa()
+ 
+ void Uci::handle_eval()
+ {
++    if (!require_network())
++    {
++        return;
++    }
++
+     std::lock_guard io { output_mutex };
+     std::cout << position.board() << std::endl;
+     std::cout << "Eval: " << NN::Network::slow_eval(position.board()) << std::endl;
+diff --git a/src/uci/uci.h b/src/uci/uci.h
+index 0acb5a0..e06d7e7 100644
+--- a/src/uci/uci.h
++++ b/src/uci/uci.h
+@@ -76,6 +76,10 @@ public:
+     void handle_setoption_hash(int value);
+     void handle_setoption_threads(int value);
+     void handle_setoption_syzygy_path(std::string_view value);
++#ifdef HALOGEN_EXTERNAL_NET
++    void handle_setoption_evalfile(std::string_view value);
++#endif
++    bool require_network();
+     void handle_setoption_multipv(int value);
+     void handle_setoption_chess960(bool value);
+     void handle_setoption_output_level(OutputLevel level);

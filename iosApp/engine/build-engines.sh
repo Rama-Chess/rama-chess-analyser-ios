@@ -154,6 +154,77 @@ build_engine rubichess rc_rubichess_main wrappers/rubichess.cpp rubichess/src \
   "-std=c++11 -DIS_64BIT -DUSE_ZLIB -DUSE_NEON -DUSE_ARM64 -DGITVER=\"20240817\" -DGITID=\"3e56589\" -I$PWD/rubichess/src/zlib" \
   '-DHAVE_UNISTD_H -include stdio.h' c $RU_SRCS   # stdio first: old zlib defines fdopen() as a macro on Apple
 
+# --- Rodent IV 0.33 (GPL-3.0): hand-made evaluation, embedded = no personality/book files (patch) ------------
+RD_SRCS=$(cd rodent/sources/src && ls *.cpp | grep -v '^main.cpp$')
+# shellcheck disable=SC2086
+build_engine rodent rc_rodent_main wrappers/rodent.cpp rodent/sources/src \
+  '-std=c++14 -fno-rtti -DRODENT_EMBEDDED -DNO_MM_POPCNT' "" cxx $RD_SRCS
+
+# --- Xiphos 0.6 (GPL-3.0, C): hand-made evaluation; builtins instead of x86 asm (patch) ----------------------
+XI_SRCS=$(cd xiphos/src && ls *.c | grep -v '^main.c$')
+# shellcheck disable=SC2086
+build_engine xiphos rc_xiphos_main wrappers/xiphos.c xiphos/src "" '-DXIPHOS_PORTABLE' c $XI_SRCS fathom/tbprobe.c
+
+# --- Demolito 2021-10-04 (GPL-3.0, C): hand-made evaluation; tables set up explicitly (patch) ----------------
+DE_SRCS=$(cd demolito/src && ls *.c | grep -v '^main.c$')
+# shellcheck disable=SC2086
+build_engine demolito rc_demolito_main wrappers/demolito.c demolito/src "" '-DVERSION="20211004" -DRC_EXPLICIT_INIT' c $DE_SRCS
+
+# --- Texel 1.12 (GPL-3.0; 6.5 MB LZMA net embedded by incbin; Gaviota TB code MIT, LZMA public domain) -------
+# -I$PWD/texel: the assembler finds .incbin "nndata.tbin.compr" through the -I dirs
+TXL=$PWD/texel/lib/texellib
+TX_INC="-I$TXL -I$TXL/book -I$TXL/debug -I$TXL/hw -I$TXL/nn -I$TXL/tb -I$TXL/util -I$TXL/tb/gtb/sysport -I$TXL/tb/gtb/compression -I$TXL/tb/gtb/compression/lzma -I$PWD/texel"
+TX_SRCS=$(cd texel && { find lib/texellib -name '*.cpp'; find lib/texellib/tb/gtb -name '*.c'; } | sort; echo app/texel/enginecontrol.cpp app/texel/tuigame.cpp app/texel/uciprotocol.cpp)
+# shellcheck disable=SC2086
+build_engine texel rc_texel_main wrappers/texel.cpp texel \
+  "-std=c++17 -DUSE_NEON -DUSE_CTZ -DUSE_PREFETCH $TX_INC" "$TX_INC" c $TX_SRCS
+
+# --- Marvin 6.3.0 (GPL-3.0, C; 1.5 MB net embedded by incbin; Fathom MIT, incbin Unlicense) -------------------
+# USE_NEON is required (the generic simd.c path does not compile upstream); -I$PWD/marvin finds res/eval.nnue
+MV_SRCS=$(cd marvin && ls src/*.c | grep -v '^src/main.c$')
+# shellcheck disable=SC2086
+build_engine marvin rc_marvin_main wrappers/marvin.c marvin "" \
+  "-DIS_64BIT -DUSE_POPCNT -DUSE_NEON -DAPP_ARCH=\"aarch64\" -DNETFILE_NAME=\"res/eval.nnue\" -DAPP_VERSION=\"6.3.0\" -funroll-loops -I$PWD/marvin/import/fathom -I$PWD/marvin/import/incbin -I$PWD/marvin/src -I$PWD/marvin" c \
+  $MV_SRCS import/fathom/tbprobe.c
+
+# --- Halogen 16 (GPL-3.0; Pyrrhic MIT): net from a file (EvalFile, converted on load) ---------------------
+HG_SRCS="chessboard/board_state.cpp chessboard/game_state.cpp evaluation/evaluate.cpp movegen/move.cpp movegen/movegen.cpp
+  network/network.cpp numa/numa.cpp search/cuckoo.cpp search/data.cpp search/history.cpp search/search.cpp
+  search/staged_movegen.cpp search/static_exchange_evaluation.cpp search/syzygy.cpp search/zobrist.cpp search/limit/time.cpp
+  search/transposition/table.cpp search/transposition/entry.cpp search/thread.cpp test/static_exchange_evaluation_test.cpp
+  third-party/Pyrrhic/tbprobe.cpp uci/uci.cpp datagen/datagen.cpp datagen/encode.cpp utility/arch.cpp"
+# shellcheck disable=SC2086
+build_engine halogen rc_halogen_main wrappers/halogen.cpp halogen/src \
+  "-std=c++20 -ffp-contract=off -DHALOGEN_EXTERNAL_NET -DUSE_NEON -I$PWD/halogen/src" "" cxx $HG_SRCS
+
+# --- Smallbrain 7.0 (GPL-3.0; Fathom MIT): net embedded (789 KB) ------------------------------------------
+SB_SRCS=$(cd smallbrain/src && ls *.cpp | grep -v '^main.cpp$')
+# shellcheck disable=SC2086
+build_engine smallbrain rc_smallbrain_main wrappers/smallbrain.cpp smallbrain/src \
+  "-std=c++17 -funroll-loops -DNETWORK_NAME=\"nn-dfb6dafd17fab88-380.nnue\" -DEVALFILE=\"$PWD/smallbrain/src/nn-dfb6dafd17fab88-380.nnue\" -DGIT_DATE=\"20230129\" -DGIT_SHA=\"f1192fb\"" "" cxx \
+  $SB_SRCS syzygy/Fathom/src/tbprobe.cpp tests/tests.cpp
+
+# --- Altair 7.0.0 (MIT, Alexander Tian): own NEON code; net (4.7 MB) embedded with incbin --------------------
+# -I$PWD/altair: incbin's ".incbin \"src/solaris-net.bin\"" is found through the include path (not the cwd).
+# -include iterator: useful.cpp uses std::back_inserter without <iterator> (libc++ does not pull it in).
+AL_SRCS="evaluation.cpp move.cpp perft.cpp position.cpp search.cpp useful.cpp uci.cpp bench.cpp see.cpp bitboard.cpp
+  move_ordering.cpp datagen.cpp nnue.cpp"
+# shellcheck disable=SC2086
+build_engine altair rc_altair_main wrappers/altair.cpp altair/src "-std=c++20 -include iterator -I$PWD/altair" "" cxx $AL_SRCS
+
+# --- Renegade 1.3.1 (MIT, Krisztian Peocz): net from a file (EvalFile); NEON output layer in our patch ----------
+RG_SRCS="Board.cpp Engine.cpp Histories.cpp Magics.cpp Neural.cpp Position.cpp Reporting.cpp Search.cpp Transpositions.cpp Utils.cpp"
+# shellcheck disable=SC2086
+build_engine renegade rc_renegade_main wrappers/renegade.cpp renegade/Renegade "-std=c++20 -funroll-loops -DRENEGADE_EXTERNAL_NET" "" cxx $RG_SRCS
+
+# --- Minic 3.46 (GPL-3.0, Vivien Clauzon; Fathom MIT): generic C++ + -fopenmp-simd (as Minic's own Mac/Android builds);
+#     no embedded net: NNUEFile option, hand-made evaluation without it
+MN_SRCS=$(cd minic && ls Source/*.cpp Source/nnue/*.cpp Source/nnue/learn/*.cpp | grep -v '^Source/minic.cpp$')
+# shellcheck disable=SC2086
+build_engine minic rc_minic_main wrappers/minic.cpp minic \
+  "-std=c++20 -fno-math-errno -funroll-loops -fopenmp-simd -I$PWD/minic/Source -I$PWD/minic/Source/nnue -I$PWD/minic/Fathom/src" \
+  "-I$PWD/minic/Fathom/src" c $MN_SRCS Fathom/src/tbprobe.c
+
 # --- The SIMDe engines (x86 AVX2/SSE NNUE code mapped to NEON by SIMDe 0.8.2, MIT) ---------------------------
 SIMDE="-I$PWD/simde-0.8.2"
 
@@ -184,5 +255,18 @@ IG_SRCS=$(cd igel/src && ls *.cpp | grep -v '^main.cpp$')
 build_engine igel rc_igel_main wrappers/igel.cpp igel/src \
   "-std=c++17 -funroll-loops -D_BTYPE=0 -DSYZYGY_SUPPORT=TRUE -DUSE_AVX2=1 -DIGEL_EXTERNAL_NET -DEVALFILE=\"none\" -I$PWD/compat/igel $SIMDE" "" cxx \
   $IG_SRCS fathom/tbprobe.cpp
+
+# Winter 5.0 (GPL-3.0; 2.6 MB net embedded by incbin; SSE float code -> NEON by SIMDe; incbin Unlicense)
+# -I$PWD/winter: the assembler finds the relative .incbin "rn16HD64b.bin" through the -I dirs
+WI_SRCS=$(cd winter/src && ls *.cc general/*.cc | grep -v '^main.cc$')
+# shellcheck disable=SC2086
+build_engine winter rc_winter_main wrappers/winter.cpp winter/src \
+  "-std=c++17 -I$PWD/winter/src -I$PWD/winter/src/general -I$PWD/compat/winter $SIMDE -I$PWD/winter" "" cxx \
+  $WI_SRCS
+
+# Patricia 5.1 (MIT; Fathom MIT): nets embedded (3 x 1.5 MB); one translation unit (patricia.cpp, in the wrapper)
+build_engine patricia rc_patricia_main wrappers/patricia.cpp patricia/engine/src \
+  "-std=c++20 -ffast-math -DPATRICIA_SIMDE -DPATRICIA_RETURN_ON_QUIT -DPATRICIA_NET_DIR=\"$PWD/patricia/engine/nets\" -I$PWD/compat/patricia $SIMDE" "" c \
+  fathom/src/tbprobe.c
 
 ls -la "$OUT"/*.o

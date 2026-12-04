@@ -14,7 +14,7 @@ on:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
 
@@ -31,7 +31,7 @@ jobs:
         run: |
           sh build-engines.sh macosx
           clang++ -std=c++17 -O2 -I. selftest.cpp rc_engine.cpp build/macosx/*.o -o selftest -lpthread
-          export RC_SF_NET="$PWD/nets/nn-1a298aa575a0.nnue" RC_SFLITE_NET="$PWD/nets/nn-61e7af4bb97d.nnue" RC_NET_BERSERK="$PWD/nets/berserk.nn" RC_NET_CLOVER="$PWD/nets/clover.nnue" RC_NET_KOIVISTO="$PWD/nets/koivisto.net" RC_NET_CAISSA="$PWD/nets/caissa.pnn" RC_NET_PLENTYCHESS="$PWD/nets/plentychess.bin" RC_NET_STORMPHRAX="$PWD/nets/stormphrax.nnue" RC_NET_SF18="$PWD/nets/sf18.nnue" RC_NET2_SF18="$PWD/nets/sf-small.nnue" RC_NET_SF171="$PWD/nets/sf171.nnue" RC_NET2_SF171="$PWD/nets/sf-small.nnue" RC_NET_ETHEREAL=- RC_NET_WEISS=- RC_NET_LASER=- RC_NET_ARASAN="$PWD/nets/arasan.nnue" RC_NET_RUBICHESS="$PWD/nets/rubichess.nnue" RC_NET_OBSIDIAN="$PWD/nets/obsidian.bin" RC_NET_SEER="$PWD/nets/seer.bin" RC_NET_IGEL="$PWD/nets/igel.nnue"
+          export RC_SF_NET="$PWD/nets/nn-1a298aa575a0.nnue" RC_SFLITE_NET="$PWD/nets/nn-61e7af4bb97d.nnue" RC_NET_BERSERK="$PWD/nets/berserk.nn" RC_NET_CLOVER="$PWD/nets/clover.nnue" RC_NET_KOIVISTO="$PWD/nets/koivisto.net" RC_NET_CAISSA="$PWD/nets/caissa.pnn" RC_NET_PLENTYCHESS="$PWD/nets/plentychess.bin" RC_NET_STORMPHRAX="$PWD/nets/stormphrax.nnue" RC_NET_SF18="$PWD/nets/sf18.nnue" RC_NET2_SF18="$PWD/nets/sf-small.nnue" RC_NET_SF171="$PWD/nets/sf171.nnue" RC_NET2_SF171="$PWD/nets/sf-small.nnue" RC_NET_ETHEREAL=- RC_NET_WEISS=- RC_NET_LASER=- RC_NET_ARASAN="$PWD/nets/arasan.nnue" RC_NET_RUBICHESS="$PWD/nets/rubichess.nnue" RC_NET_OBSIDIAN="$PWD/nets/obsidian.bin" RC_NET_SEER="$PWD/nets/seer.bin" RC_NET_IGEL="$PWD/nets/igel.nnue" RC_NET_RODENT=- RC_NET_XIPHOS=- RC_NET_DEMOLITO=- RC_NET_WINTER=- RC_NET_TEXEL=- RC_NET_MARVIN=- RC_NET_PATRICIA=- RC_NET_SMALLBRAIN=- RC_NET_ALTAIR=- RC_NET_HALOGEN="$PWD/nets/halogen.nn" RC_NET_RENEGADE="$PWD/nets/renegade.bin" RC_NET_MINIC=-  # Minic: no net in CI (151 MB), it plays with its hand-made evaluation
           ./selftest || { echo "--- crash: backtrace"; lldb --batch -o run -k "thread backtrace all" -k quit -- ./selftest 2>&1 | grep -vE "info depth|< info" | tail -120; exit 1; }
 
       - name: Generate the Xcode project
@@ -88,7 +88,7 @@ jobs:
     needs: build
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26    # App Store uploads need the iOS 26 SDK (Xcode 26 or later)
-    timeout-minutes: 60
+    timeout-minutes: 100
     env:
       ASC_KEY_ID: GDC3H86TDD   # key "GitHub Chess Analyser" (Admin: cloud signing needs it)
       ASC_ISSUER_ID: f27cd966-85f6-4535-ad5d-2e1c10b64873

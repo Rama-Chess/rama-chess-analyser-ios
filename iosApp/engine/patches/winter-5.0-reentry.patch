@@ -1,0 +1,14 @@
+diff --git a/src/uci.cc b/src/uci.cc
+--- a/src/uci.cc
++++ b/src/uci.cc
+@@ -421,8 +421,10 @@
+ void Loop() {
+   Board board;
+   std::string in;
++  quit_flag = false; // Rama Chess: main() may run again in the same process (in-app engine)
+   while (!quit_flag && std::getline(std::cin, in)) {
+     std::vector<std::string> args = split(in, ' ');
++    if (args.empty()) continue; // Rama Chess: an empty line must not read args[0]
+     std::string command = args[0];
+     bool command_found = false;
+     for (UCICommand uci_command : uci_commands) {

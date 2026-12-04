@@ -1,0 +1,9 @@
+diff --git a/app/texel/texel.cpp b/app/texel/texel.cpp
+--- a/app/texel/texel.cpp
++++ b/app/texel/texel.cpp
+@@ -51,4 +51,5 @@
+         UCIProtocol::main(false);
+     }
+     Cluster::instance().finalize();
++    return 0; // Rama Chess: main() is renamed for the in-app engine, and only main() may end without a return
+ }

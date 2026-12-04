@@ -1,0 +1,15 @@
+diff --git a/Source/energyMonitor.cpp b/Source/energyMonitor.cpp
+index c9d6164..7211e75 100644
+--- a/Source/energyMonitor.cpp
++++ b/Source/energyMonitor.cpp
+@@ -187,7 +187,9 @@ void EnergyMonitor::warnPermission(const std::string& p) {
+ 
+ std::vector<EnergyDomain> EnergyMonitor::findEnergyDomains() const {
+    std::vector<EnergyDomain> out;
+-   for (const auto& p : std::filesystem::directory_iterator("/sys/class/powercap")) {
++   // Rama Chess: no /sys/class/powercap (iOS, macOS, Windows) must not throw: the error_code form gives an empty range
++   std::error_code ec;
++   for (const auto& p : std::filesystem::directory_iterator("/sys/class/powercap", ec)) {
+       const auto energy = p.path() / "energy_uj";
+       const auto name   = p.path() / "name";
+ 

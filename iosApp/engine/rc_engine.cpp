@@ -60,6 +60,18 @@ extern "C" int rc_obsidian_main(int argc, char *argv[]);
 extern "C" int rc_alexandria_main(int argc, char *argv[]);
 extern "C" int rc_seer_main(int argc, char *argv[]);
 extern "C" int rc_igel_main(int argc, char *argv[]);
+extern "C" int rc_rodent_main(int argc, char *argv[]);
+extern "C" int rc_xiphos_main(int argc, char *argv[]);
+extern "C" int rc_demolito_main(int argc, char *argv[]);
+extern "C" int rc_winter_main(int argc, char *argv[]);
+extern "C" int rc_texel_main(int argc, char *argv[]);
+extern "C" int rc_marvin_main(int argc, char *argv[]);
+extern "C" int rc_patricia_main(int argc, char *argv[]);
+extern "C" int rc_halogen_main(int argc, char *argv[]);
+extern "C" int rc_smallbrain_main(int argc, char *argv[]);
+extern "C" int rc_altair_main(int argc, char *argv[]);
+extern "C" int rc_renegade_main(int argc, char *argv[]);
+extern "C" int rc_minic_main(int argc, char *argv[]);
 
 namespace {
 
@@ -88,6 +100,18 @@ const EngineEntry kEngines[] = {
     {"alexandria", rc_alexandria_main},
     {"seer", rc_seer_main},
     {"igel", rc_igel_main},
+    {"rodent", rc_rodent_main},
+    {"xiphos", rc_xiphos_main},
+    {"demolito", rc_demolito_main},
+    {"winter", rc_winter_main},
+    {"texel", rc_texel_main},
+    {"marvin", rc_marvin_main},
+    {"patricia", rc_patricia_main},
+    {"halogen", rc_halogen_main},
+    {"smallbrain", rc_smallbrain_main},
+    {"altair", rc_altair_main},
+    {"renegade", rc_renegade_main},
+    {"minic", rc_minic_main},
 };
 
 const EngineEntry *findEngine(const char *name) {

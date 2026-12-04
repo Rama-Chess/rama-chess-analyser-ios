@@ -1,0 +1,170 @@
+diff --git a/Renegade/Engine.cpp b/Renegade/Engine.cpp
+index a4bfd36..df2ec3d 100644
+--- a/Renegade/Engine.cpp
++++ b/Renegade/Engine.cpp
+@@ -76,6 +76,16 @@ void Engine::Start() {
+ 		std::vector<std::string> parts = Split(input);
+ 		std::string command = parts[0];
+ 
++#ifdef RENEGADE_EXTERNAL_NET
++		// Rama Chess: nothing that evaluates runs before a net is loaded
++		if (Network == nullptr && (command == "go" || command == "bench" || command == "b" || command == "eval" || command == "e"
++			|| command == "draw" || command == "d" || command == "attackmap")) {
++			cout << "info string ERROR: no network loaded, send setoption name EvalFile value <path>" << endl;
++			if (command == "go") cout << "bestmove 0000" << endl;
++			continue;
++		}
++#endif
++
+ 		// Standard UCI commands:
+ 
+ 		if (command == "quit" || command == "q") {
+@@ -90,6 +100,9 @@ void Engine::Start() {
+ 			cout << "option name Threads type spin default " << ThreadsDefault << " min " << ThreadsMin << " max " << ThreadsMax << '\n';
+ 			cout << "option name UCI_ShowWDL type check default " << (ShowWDLDefault ? "true" : "false") << '\n';
+ 			cout << "option name UCI_Chess960 type check default " << (Chess960Default ? "true" : "false") << '\n';
++#ifdef RENEGADE_EXTERNAL_NET
++			cout << "option name EvalFile type string default <empty>" << '\n';
++#endif
+ 			if (IsTuningActive()) PrintTunableParameters();
+ 			cout << "uciok" << endl;
+ 			Settings::UseUCI = true;
+@@ -105,6 +118,17 @@ void Engine::Start() {
+ 			searchThreads.StopSearch();
+ 		}
+ 		else if (command == "setoption") {
++#ifdef RENEGADE_EXTERNAL_NET
++			// Rama Chess: the input was lowercased above; a file path must keep its case
++			if (parts.size() >= 5 && parts[1] == "name" && parts[2] == "evalfile" && parts[3] == "value") {
++				const size_t at = ToLowercase(originalInput).find(" value ");
++				searchThreads.WaitUntilReady();
++				// the threads' bucket caches start from the net's biases: rebuild them for the new net
++				if (at != std::string::npos && LoadNetworkFromFile(Trim(originalInput.substr(at + 7))))
++					searchThreads.SetThreadCount(Settings::Threads);
++				continue;
++			}
++#endif
+ 			HandleSetOption(parts);
+ 		}
+ 		else if (command == "position") {
+diff --git a/Renegade/Neural.cpp b/Renegade/Neural.cpp
+index cb19c91..f7cccbb 100644
+--- a/Renegade/Neural.cpp
++++ b/Renegade/Neural.cpp
+@@ -8,7 +8,9 @@
+ #undef _MSC_VER
+ #endif
+ 
++#ifndef RENEGADE_EXTERNAL_NET
+ #include "incbin/incbin.h"
++#endif
+ 
+ #ifdef RENEGADE_MSVC
+ #pragma pop_macro("_MSC_VER")
+@@ -17,7 +19,39 @@
+ 
+ // Loading the neural network ---------------------------------------------------------------------
+ 
+-#if !defined(_MSC_VER) || defined(__clang__)
++#if defined(RENEGADE_EXTERNAL_NET)
++
++// Rama Chess: no embedded net; it comes from a file (UCI option EvalFile), exactly sizeof(NetworkRepresentation) bytes
++const NetworkRepresentation* Network = nullptr;
++static std::unique_ptr<NetworkRepresentation> ExternalNetwork;
++
++void LoadDefaultNetwork() {}
++
++bool LoadNetworkFromFile(const std::string& path) {
++	std::ifstream ifs(path, std::ios::binary | std::ios::ate);
++	if (!ifs) {
++		cout << "info string ERROR: EvalFile " << path << ": cannot open file" << endl;
++		return false;
++	}
++	const std::streamsize size = ifs.tellg();
++	if (size != static_cast<std::streamsize>(sizeof(NetworkRepresentation))) {
++		cout << "info string ERROR: EvalFile " << path << ": wrong size " << size << " (expected " << sizeof(NetworkRepresentation) << ")" << endl;
++		return false;
++	}
++	ifs.seekg(0);
++	std::unique_ptr<NetworkRepresentation> loaded = std::make_unique<NetworkRepresentation>();
++	if (!ifs.read(reinterpret_cast<char*>(loaded.get()), sizeof(NetworkRepresentation))) {
++		cout << "info string ERROR: EvalFile " << path << ": read error" << endl;
++		return false;
++	}
++	// the old net may still be read by a search: the engine only takes setoption while idle (WaitUntilReady below)
++	std::swap(ExternalNetwork, loaded);
++	Network = ExternalNetwork.get();
++	cout << "info string EvalFile loaded: " << path << endl;
++	return true;
++}
++
++#elif !defined(_MSC_VER) || defined(__clang__)
+ 
+ #undef INCBIN_ALIGNMENT
+ #define INCBIN_ALIGNMENT 64
+@@ -98,6 +132,25 @@ int16_t NeuralEvaluate(const Position& position, const AccumulatorRepresentation
+ 		sum = _mm256_add_epi32(sum, p);
+ 	}
+ 	output = HorizontalSum(sum);
++#elif defined(RENEGADE_NEON)
++	// Rama Chess: the AVX2 code above on NEON: v * (v * w) with the 16-bit product, summed in 32 bits
++	constexpr int chunkSize = 8;
++	const int16x8_t min = vdupq_n_s16(0);
++	const int16x8_t max = vdupq_n_s16(static_cast<int16_t>(QA));
++	int32x4_t sum = vdupq_n_s32(0);
++	for (int i = 0; i < (HiddenSize / chunkSize); i++) {
++		const int16x8_t v = vminq_s16(vmaxq_s16(vld1q_s16(&hiddenFriendly[chunkSize * i]), min), max);
++		const int16x8_t vw = vmulq_s16(v, vld1q_s16(&Network->OutputWeights[outputBucket][chunkSize * i]));
++		sum = vmlal_s16(sum, vget_low_s16(v), vget_low_s16(vw));
++		sum = vmlal_s16(sum, vget_high_s16(v), vget_high_s16(vw));
++	}
++	for (int i = 0; i < (HiddenSize / chunkSize); i++) {
++		const int16x8_t v = vminq_s16(vmaxq_s16(vld1q_s16(&hiddenOpponent[chunkSize * i]), min), max);
++		const int16x8_t vw = vmulq_s16(v, vld1q_s16(&Network->OutputWeights[outputBucket][chunkSize * i + HiddenSize]));
++		sum = vmlal_s16(sum, vget_low_s16(v), vget_low_s16(vw));
++		sum = vmlal_s16(sum, vget_high_s16(v), vget_high_s16(vw));
++	}
++	output = vaddvq_s32(sum);
+ #else
+ 	// Slower fallback
+ 	// if you end up here... that's bad.
+diff --git a/Renegade/Neural.h b/Renegade/Neural.h
+index c32b1e7..c766119 100644
+--- a/Renegade/Neural.h
++++ b/Renegade/Neural.h
+@@ -9,6 +9,13 @@
+ 
+ #ifdef __AVX2__
+ #include <immintrin.h>
++#elif defined(__ARM_NEON) // Rama Chess: NEON output layer (same math as the AVX2 one)
++#include <arm_neon.h>
++#define RENEGADE_NEON
++#elif defined(RENEGADE_NEON_SIMDE) // Rama Chess: test the NEON path on x86 through SIMDe
++#define SIMDE_ENABLE_NATIVE_ALIASES
++#include <simde/arm/neon.h>
++#define RENEGADE_NEON
+ #endif
+ 
+ // This is the code for the NNUE evaluation
+@@ -60,6 +67,10 @@ struct AccumulatorRepresentation;
+ int16_t NeuralEvaluate(const Position& position);
+ int16_t NeuralEvaluate(const Position& position, const AccumulatorRepresentation& acc);
+ void LoadDefaultNetwork();
++#ifdef RENEGADE_EXTERNAL_NET
++// Rama Chess: the net is loaded from a file (UCI option EvalFile); null until then
++bool LoadNetworkFromFile(const std::string& path);
++#endif
+ 
+ inline int GetInputBucket(const uint8_t kingSq, const bool side) {
+ 	const uint8_t transform = side == Side::White ? 0 : 56;
+@@ -173,6 +184,10 @@ struct alignas(64) BucketCacheEntry {
+ 	std::array<uint64_t, 12> featureBits{};
+ 
+ 	BucketCacheEntry() {
++#ifdef RENEGADE_EXTERNAL_NET
++		// Rama Chess: threads exist before the net is loaded (they are rebuilt after each EvalFile load)
++		if (Network == nullptr) { cachedAcc.fill(0); return; }
++#endif
+ 		for (int i = 0; i < HiddenSize; i++) cachedAcc[i] = Network->FeatureBias[i];
+ 	}
+ };

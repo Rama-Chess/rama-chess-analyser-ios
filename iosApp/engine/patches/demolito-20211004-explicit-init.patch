@@ -1,0 +1,65 @@
+diff --git a/src/bitboard.c b/src/bitboard.c
+index 5e5c59c..c51da99 100644
+--- a/src/bitboard.c
++++ b/src/bitboard.c
+@@ -120,7 +120,12 @@ static void init_slider_attacks(int square, bitboard_t mask[NB_SQUARE],
+     } while (occ);
+ }
+ 
++#ifdef RC_EXPLICIT_INIT
++// called by the embedding program (no load-time constructor)
++void bb_init(void) {
++#else
+ static __attribute__((constructor)) void bb_init(void) {
++#endif
+     static const int PawnDir[2][2] = {{1, -1}, {1, 1}};
+     static const int KnightDir[8][2] = {{-2, -1}, {-2, 1}, {-1, -2}, {-1, 2},
+                                         {1, -2},  {1, 2},  {2, -1},  {2, 1}};
+diff --git a/src/pst.c b/src/pst.c
+index 74191be..239478e 100644
+--- a/src/pst.c
++++ b/src/pst.c
+@@ -17,7 +17,12 @@
+ 
+ eval_t PST[NB_COLOR][NB_PIECE][NB_SQUARE];
+ 
++#ifdef RC_EXPLICIT_INIT
++// called by the embedding program (no load-time constructor)
++void pst_init() {
++#else
+ void __attribute__((constructor)) pst_init() {
++#endif
+     for (int color = WHITE; color <= BLACK; color++)
+         for (int piece = KNIGHT; piece < NB_PIECE; piece++)
+             for (int square = A1; square <= H8; square++) {
+diff --git a/src/uci.c b/src/uci.c
+index 3ed077e..f7e9ddd 100644
+--- a/src/uci.c
++++ b/src/uci.c
+@@ -178,6 +178,9 @@ void uci_loop() {
+     while (fgets(line, 8192, stdin)) {
+         const char *token = strtok_r(line, " \n", &linePos);
+ 
++        if (!token) // empty line
++            continue;
++
+         if (!strcmp(token, "uci"))
+             intro();
+         else if (!strcmp(token, "setoption"))
+diff --git a/src/zobrist.c b/src/zobrist.c
+index 38e6b80..254d417 100644
+--- a/src/zobrist.c
++++ b/src/zobrist.c
+@@ -21,7 +21,12 @@ uint64_t ZobristCastling[NB_SQUARE];
+ uint64_t ZobristEnPassant[NB_SQUARE + 1];
+ uint64_t ZobristTurn;
+ 
++#ifdef RC_EXPLICIT_INIT
++// called by the embedding program (no load-time constructor)
++void zobrist_init(void) {
++#else
+ static __attribute__((constructor)) void zobrist_init(void) {
++#endif
+     uint64_t state = 0;
+ 
+     for (int color = WHITE; color <= BLACK; color++)

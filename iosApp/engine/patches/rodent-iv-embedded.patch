@@ -1,0 +1,146 @@
+diff --git a/sources/src/main.cpp b/sources/src/main.cpp
+index 4adf5f0..0d6f842 100644
+--- a/sources/src/main.cpp
++++ b/sources/src/main.cpp
+@@ -101,7 +101,9 @@ int main() {
+ 
+ 	SetRodentHomeDir();
+ 	Glob.threadOverride = 0;
++#ifndef RODENT_EMBEDDED
+ 	ReadThreadNumber("threads.ini");
++#endif
+ 
+     // catching memory leaks using MS Visual Studio
+ #if defined(_MSC_VER) && !defined(NDEBUG)
+@@ -150,6 +152,7 @@ if (Glob.isNoisy) {
+     CheckGUI();
+ 
+     UciLoop();
++    return 0;
+ }
+ 
+ void cGlobals::Init() {
+diff --git a/sources/src/rodent.h b/sources/src/rodent.h
+index 30ccf22..d2ad98f 100644
+--- a/sources/src/rodent.h
++++ b/sources/src/rodent.h
+@@ -981,7 +981,7 @@ class cEngine {
+     std::thread mWorker;
+     void StartThinkThread(POS *p) {
+         mDpCompleted = 0;
+-        mWorker = std::thread([&] { Think(p); });
++        mWorker = std::thread([this, p] { Think(p); });
+     }
+ 
+     ~cEngine() { WaitThinkThread(); };  // should fix crash on windows on console closing
+@@ -1078,7 +1078,7 @@ extern const int ph_value[7];
+     #endif
+     void PrintOverrides();
+     // change dir and return true on success
+-    #ifndef ANDROID
++    #if !defined(ANDROID) && !defined(RODENT_EMBEDDED)
+         bool ChDirEnv(const char *env_name);
+     #else
+         #define ChDirEnv(dummy) false
+diff --git a/sources/src/rodenthome.cpp b/sources/src/rodenthome.cpp
+index 058cdaa..e753394 100644
+--- a/sources/src/rodenthome.cpp
++++ b/sources/src/rodenthome.cpp
+@@ -214,7 +214,11 @@ void SetRodentHomeDir() {
+ #endif
+     printf_debug("LogFile='%s'\n", WStr2Str(LogFileWStr).c_str());
+ 
++#ifndef RODENT_EMBEDDED
+     if (!DirOrFileExists(WStr2Str(RodentHomeDirWStr + L"personalities/basic.ini").c_str()))
++#else
++    if (false) // embedded: built-in default personality, no files
++#endif
+         printfUciOut("info string no 'basic.ini' - check installation, please\n");
+ #ifdef DEBUG
+     else
+diff --git a/sources/src/search.cpp b/sources/src/search.cpp
+index 742ce7f..73c3a70 100644
+--- a/sources/src/search.cpp
++++ b/sources/src/search.cpp
+@@ -1292,6 +1292,10 @@ void CheckTimeout() {
+         }
+         else if (strcmp(command, "ponderhit") == 0)
+             Glob.pondering = false;
++#ifdef RODENT_EMBEDDED
++        else if (strcmp(command, "isready") == 0)
++            printfUciOut("readyok\n");
++#endif
+     }
+ 
+     if (!Glob.pondering && !Glob.infinite && cEngine::msMoveTime >= 0 && GetMS() - cEngine::msStartTime >= cEngine::msMoveTime)
+diff --git a/sources/src/uci.cpp b/sources/src/uci.cpp
+index f65b96e..f3ace2b 100644
+--- a/sources/src/uci.cpp
++++ b/sources/src/uci.cpp
+@@ -122,7 +122,11 @@ void UciLoop() {
+             Engines.front().Bench(atoi(token));
+ #endif
+         } else if (strcmp(token, "quit") == 0)       {
++#ifdef RODENT_EMBEDDED
++            return; // main() returns: only the engine thread ends
++#else
+             exit(0);
++#endif
+         }
+     }
+ }
+diff --git a/sources/src/util.cpp b/sources/src/util.cpp
+index b0a028b..ca0b477 100644
+--- a/sources/src/util.cpp
++++ b/sources/src/util.cpp
+@@ -28,7 +28,7 @@ If not, see <http://www.gnu.org/licenses/>.
+ #else
+     #include <unistd.h>
+     #include <sys/time.h>
+-    #ifndef ANDROID
++    #if !defined(ANDROID) && !defined(RODENT_EMBEDDED)
+         #include <wordexp.h>
+     #endif
+ #endif
+@@ -305,6 +305,10 @@ void cEngine::WasteTime(int milliseconds) {
+ 
+ #if defined(_WIN32) || defined(_WIN64)
+ bool ChDir(const wchar_t *new_path) {
++#ifdef RODENT_EMBEDDED
++    (void)new_path;
++    return false; // embedded: no books / personalities folders, never change the process's directory
++#endif
+     bool result;
+     std::wstring NewPathWStr;
+ 
+@@ -330,7 +334,7 @@ void PrintOverrides() {
+     if (char *ptr = getenv("RODENT4PERSONALITIES"))
+         printfUciOut("info string override for personalities path: '%s'\n", ptr);
+ }
+-#ifndef ANDROID
++#if !defined(ANDROID) && !defined(RODENT_EMBEDDED)
+ bool ChDirEnv(const char *env_name) {
+     char *env_path;
+     env_path = getenv(env_name);
+@@ -358,6 +362,10 @@ bool ChDirEnv(const char *env_name) {
+ }
+ #endif
+ bool ChDir(const char *new_path) {
++#ifdef RODENT_EMBEDDED
++    (void)new_path;
++    return false; // embedded: no books / personalities folders, never change the process's directory
++#endif
+     bool result;
+     std::string NewPathStr;
+ 
+@@ -465,6 +473,10 @@ bool IsProcessRunning(const char *processToFind)
+ 
+ void CheckGUI() {
+ 
++#ifdef RODENT_EMBEDDED
++    Glob.usedGUI = Other; // embedded: no process scan
++    return;
++#endif
+     if (IsProcessRunning("arena.exe")) {
+         printfUciOut("info string GUI=Arena\n");
+         Glob.usedGUI = Arena;

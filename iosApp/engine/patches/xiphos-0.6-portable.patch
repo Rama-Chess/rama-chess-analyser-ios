@@ -1,0 +1,137 @@
+diff --git a/src/bitboard.h b/src/bitboard.h
+index 9a51422..dcbb085 100644
+--- a/src/bitboard.h
++++ b/src/bitboard.h
+@@ -65,7 +65,7 @@ extern uint64_t _b_piece_area[P_LIMIT][BOARD_SIZE],
+ 
+ static inline int _bsf(uint64_t b)
+ {
+-#ifdef _NOPOPCNT
++#if defined(_NOPOPCNT) || defined(XIPHOS_PORTABLE)
+   return __builtin_ctzll(b);
+ #else
+   uint64_t r;
+@@ -76,7 +76,10 @@ static inline int _bsf(uint64_t b)
+ 
+ static inline int _popcnt(uint64_t b)
+ {
+-#if defined(_NOPOPCNT)
++#if defined(XIPHOS_PORTABLE)
++  // compiler builtin: one instruction (cnt) on ARM64 NEON, popcnt on x86 with -mpopcnt
++  return __builtin_popcountll(b);
++#elif defined(_NOPOPCNT)
+   extern uint8_t popcnt_lookup[];
+   return popcnt_lookup[b & 0xffff] +
+          popcnt_lookup[(b >> 16) & 0xffff] +
+diff --git a/src/game.h b/src/game.h
+index 087870b..801ee79 100644
+--- a/src/game.h
++++ b/src/game.h
+@@ -26,6 +26,8 @@
+ 
+ #ifdef _BMI2
+   #define ARCH                       "BMI2"
++#elif defined(XIPHOS_PORTABLE)
++  #define ARCH                       "64"
+ #elif defined(_NOPOPCNT)
+   #define ARCH                       "NO-POPCNT"
+ #else
+diff --git a/src/hash.c b/src/hash.c
+index 76aa391..cf837c0 100644
+--- a/src/hash.c
++++ b/src/hash.c
+@@ -25,6 +25,10 @@
+ #include "hash.h"
+ #include "move.h"
+ 
++#ifdef XIPHOS_PORTABLE
++struct shared_z_keys_s shared_z_keys;
++#endif
++
+ typedef struct {
+   uint64_t mask;
+   hash_data_t data;
+diff --git a/src/hash.h b/src/hash.h
+index 0120d0a..496bef9 100644
+--- a/src/hash.h
++++ b/src/hash.h
+@@ -35,7 +35,11 @@ enum {
+   Z_KEYS_MAX_INDEX,
+ };
+ 
+-struct {
++// XIPHOS_PORTABLE: declared here, defined once in hash.c (no common symbols: builds with -fno-common)
++#ifdef XIPHOS_PORTABLE
++extern
++#endif
++struct shared_z_keys_s {
+   uint64_t positions[SQ_LIMIT][Z_KEYS_MAX_INDEX];
+   uint64_t c_flags[C_FLAG_MAX];
+   uint64_t side_flag;
+diff --git a/src/position.h b/src/position.h
+index 1da625c..d0b79b4 100644
+--- a/src/position.h
++++ b/src/position.h
+@@ -19,7 +19,7 @@
+ #ifndef POSITION_H
+ #define POSITION_H
+ 
+-#ifndef _NOPOPCNT
++#if !defined(_NOPOPCNT) && !defined(XIPHOS_PORTABLE)
+   #include <xmmintrin.h>
+ #endif
+ #include "bitboard.h"
+@@ -64,7 +64,7 @@ void reevaluate_position(position_t *);
+ 
+ static inline void position_cpy(position_t *dest, position_t *src)
+ {
+-#ifdef _NOPOPCNT
++#if defined(_NOPOPCNT) || defined(XIPHOS_PORTABLE)
+   *dest = *src;
+ #else
+   register __m128 x0, x1, x2, x3, x4, x5, *s, *d;
+diff --git a/src/search.c b/src/search.c
+index 96abb6a..ac583a8 100644
+--- a/src/search.c
++++ b/src/search.c
+@@ -31,6 +31,11 @@
+ #include "uci.h"
+ #include "fathom/tbprobe.h"
+ 
++#ifdef XIPHOS_PORTABLE
++struct search_status_s search_status;
++struct search_settings_s search_settings;
++#endif
++
+ #define RAZOR_DEPTH                   3
+ #define FUTILITY_DEPTH                6
+ #define PROBCUT_DEPTH                 5
+diff --git a/src/search.h b/src/search.h
+index ddd70ba..8f45bad 100644
+--- a/src/search.h
++++ b/src/search.h
+@@ -40,7 +40,11 @@ typedef struct {
+   uint64_t hash_keys[MAX_GAME_PLY];
+ } search_data_t;
+ 
+-struct {
++// XIPHOS_PORTABLE: declared here, defined once in search.c (no common symbols: builds with -fno-common)
++#ifdef XIPHOS_PORTABLE
++extern
++#endif
++struct search_status_s {
+   int max_depth, done, search_finished, score, depth, tm_steps;
+   uint64_t time_in_ms, max_time, target_time[TM_STEPS];
+   struct {
+@@ -48,7 +52,10 @@ struct {
+   } go;
+ } search_status;
+ 
+-struct {
++#ifdef XIPHOS_PORTABLE
++extern
++#endif
++struct search_settings_s {
+   int max_threads, ponder_mode, tb_probe_depth;
+   search_data_t *sd, *threads_search_data;
+   pthread_mutex_t mutex;

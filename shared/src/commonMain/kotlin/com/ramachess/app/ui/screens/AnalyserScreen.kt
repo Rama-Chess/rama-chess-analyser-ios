@@ -328,7 +328,8 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
     var elo by remember { mutableStateOf<Int?>(null) }
     var maxStrength by remember { mutableStateOf(false) }
     var engineName by remember { mutableStateOf(com.ramachess.app.engine.EngineStore.MAIN_ENGINE_NAME) }
-    var moveFeedback by remember { mutableStateOf(false) }   // premium-only; off by default
+    // owner dec04: Move Feedback stays on once enabled in the settings (kept across restarts)
+    var moveFeedback by remember { mutableStateOf(context.getSharedPreferences("rama_analyser_ui", android.content.Context.MODE_PRIVATE).getBoolean("moveFeedback", false)) }
     var reviewFeedbackOn by AnalyserReview::feedbackOn   // badges for the just-reviewed game only
     var upsell by remember { mutableStateOf(false) }   // premium-feature prompt (Max Mode / EvE / etc.)
     // Would RamaChess Pro open what was just tapped? (oct22) false = only Max does, so the prompt offers Max.
@@ -1578,7 +1579,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
         deviceRamGb = engine.deviceRamGb(), deviceCores = engine.deviceCores(),
         elo = elo, onElo = { elo = it; engine.setElo(it) },
         maxStrength = maxStrength, onMaxStrength = { onMaxStrengthChange(it) },
-        moveFeedback = moveFeedback, onMoveFeedback = { if (!PlanCaps.engine.feedback) { upsellPro = PlanCaps.PRO.feedback; upsell = true } else moveFeedback = it },
+        moveFeedback = moveFeedback, onMoveFeedback = { if (!PlanCaps.engine.feedback) { upsellPro = PlanCaps.PRO.feedback; upsell = true } else { moveFeedback = it; context.getSharedPreferences("rama_analyser_ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("moveFeedback", it).apply() } },
         suggestionArrow = suggestionArrow, onSuggestion = { suggestionArrow = it; if (it) { strategyMode = false; analysing = true } },
         strategyMode = strategyMode, onStrategy = { strategyMode = it; if (it) { suggestionArrow = false; analysing = true } },
         strategyLines = strategyLines, onStrategyLines = { if (it > PlanCaps.engine.arrows) { upsellPro = PlanCaps.proLifts(arrows = it); upsell = true } else strategyLines = it },

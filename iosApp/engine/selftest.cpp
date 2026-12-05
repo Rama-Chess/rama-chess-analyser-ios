@@ -144,5 +144,7 @@ int main(int argc, char **argv) {
 
     if (rc_engine_start("no-such-engine") != 0) { std::fprintf(stderr, "FAIL: unknown engine started\n"); return 1; }
     std::fprintf(stderr, "PASS\n");
-    return 0;
+    // The engines are still resident (as in the app, which never exits by itself): end without running the
+    // static destructors under their running threads.
+    std::_Exit(0);
 }

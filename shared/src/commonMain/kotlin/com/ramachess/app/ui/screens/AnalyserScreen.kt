@@ -1157,7 +1157,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
                             val engLocked = com.ramachess.app.data.EnginePlan.engineLocked(id)
                             showToast(if (engLocked) com.ramachess.app.data.EnginePlan.lockedMessage(AnalyseEngines.name(context, id), id)
                                 else com.ramachess.app.data.EnginePlan.atOnceMessage())
-                            upsellPro = if (engLocked) com.ramachess.app.data.EnginePlan.proOpens(id) else true; upsell = true
+                            if (engLocked || !com.ramachess.app.data.Subscription.active) { upsellPro = if (engLocked) com.ramachess.app.data.EnginePlan.proOpens(id) else true; upsell = true }
                         } else if (AnalyseEngines.ids.size == 1) analysing = true
                     },
                     onOpenEngines = { navController?.navigate("engines") },

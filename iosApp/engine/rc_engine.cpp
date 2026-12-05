@@ -123,6 +123,7 @@ struct Slot {
     bool quitting = false;        // told "quit": main() is about to return
     bool uciSent = false;         // some engines answer isready only after "uci"
     bool syncing = false;         // after a re-open: drop old output up to our own "readyok"
+    bool searching = false;       // a "go" was sent and its "bestmove" has not come yet
     int gen = 0;                  // launch number: a thread of an older launch never ends the new one
     int inRd = -1, inWr = -1;     // app -> engine pipe
     std::string partial;          // output not yet ended by a newline
@@ -165,6 +166,7 @@ void takeLine(int i, std::string &line) {
     while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
     if (line.empty()) return;
     if (!isUciAnswer(line)) { logLine(std::string(kEngines[i].name) + ": " + line); return; }
+    if (line.compare(0, 8, "bestmove") == 0) { s.searching = false; s.cv.notify_all(); }   // even when nobody listens
     if (s.session == 0) return;                       // nobody listens: dropped
     if (s.syncing) { if (line == "readyok") s.syncing = false; return; }
     if (s.lines.size() > 20000) s.lines.pop_front(); // a reader that stopped reading never grows memory without end
@@ -181,6 +183,7 @@ void announceEnd(int i, int gen) {
     logLine(std::string("engine ended: ") + kEngines[i].name);
     s.alive = false;
     s.quitting = false;
+    s.searching = false;
     s.cv.notify_all();
 }
 
@@ -225,6 +228,7 @@ bool launch(int i) {
     pthread_detach(t);
     s.alive = true;
     s.quitting = false;
+    s.searching = false;
     s.uciSent = false;
     s.syncing = false;
     return true;
@@ -320,13 +324,25 @@ extern "C" void rc_engine_write_line(long session, const char *line) {
     std::string l(line);
     int fd;
     {
-        std::lock_guard<std::mutex> lock(s.m);
+        std::unique_lock<std::mutex> lock(s.m);
         if (session != s.session || !s.alive || s.quitting) return;
         if (l == "uci") s.uciSent = true;
         // "quit" does NOT end the engine: several engines end badly when their main() returns (Altair: a joinable
         // std::thread in ~UCI -> std::terminate = the whole app). It stays resident, stops, and gives its hash back.
-        if (l == "quit") l = "stop\nsetoption name Hash value 1";
+        if (l == "quit") l = "setoption name Hash value 1";   // the stop comes from the rule below
         fd = s.inWr;
+        // owner dec05 crash (Clover HashTable::save): many engines free / rebuild their hash, threads or board on
+        // setoption / ucinewgame / position WHILE their search threads still run. So an engine that is searching is
+        // told "stop" first and gets up to 3 s to answer bestmove before it reads anything but stop / isready.
+        if (s.searching && l != "stop" && l != "isready") {
+            lock.unlock();
+            writeFd(fd, "stop\n", 5);
+            lock.lock();
+            s.cv.wait_for(lock, std::chrono::seconds(3), [&] { return !s.searching || session != s.session || !s.alive; });
+            if (session != s.session || !s.alive) return;
+            s.searching = false;   // no bestmove in 3 s (an engine that could not search): go on anyway
+        }
+        if (l.compare(0, 2, "go") == 0 && (l.size() == 2 || l[2] == ' ')) s.searching = true;
     }
     l += "\n";
     writeFd(fd, l.data(), l.size());   // outside the lock: the engine may be printing right now

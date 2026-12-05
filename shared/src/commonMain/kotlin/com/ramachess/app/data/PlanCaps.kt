@@ -25,7 +25,8 @@ object PlanCaps {
     const val ALL = "*"
     // owner dec04: free = 2 engines at once; owner dec05: and only Stockfish 19 + SF19 Lite (Entitlements.FREE_ENGINES)
     val FREE_VALUES = Values(2, null, emptySet(), emptySet(), emptySet())
-    val MAX_VALUES = Values(null, null, setOf(ALL), setOf(ALL), setOf(ALL))
+    // owner dec05 (after the crash with every engine on): paid = up to 5 engines at once
+    val MAX_VALUES = Values(5, null, setOf(ALL), setOf(ALL), setOf(ALL))
     val PRO_VALUES: Values get() = MAX_VALUES
     val LITE_VALUES: Values get() = FREE_VALUES
     fun valuesFor(tier: String): Values = if (tier == "max" || tier == "pro") MAX_VALUES else FREE_VALUES

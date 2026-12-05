@@ -91,7 +91,7 @@ fun SideMenu(open: Boolean, onClose: () -> Unit, onEngines: () -> Unit, onCredit
                 if (Subscription.active) {
                     MenuRow(Icons.Filled.WorkspacePremium, t("Pro is active"), t("Manage or cancel in the App Store"), tint = RamaGreen) { Subscription.manage() }
                 } else {
-                    MenuRow(Icons.Filled.WorkspacePremium, t("Get Pro · unlimited engines"),
+                    MenuRow(Icons.Filled.WorkspacePremium, t("Get Pro · all engines, 5 at once"),
                         t("{0} · no engine limit, all cores", Subscription.storePrice ?: Subscription.PRICE_TEXT), tint = RamaGreen) { showPro = true }
                 }
                 MenuDivider()

@@ -57,12 +57,9 @@ object EnginePlan {
     /** The "engines at once" line: the old sentence while Pro is hidden. */
     fun atOnceMessage(): String {
         val free = PlanCaps.FREE_VALUES.enginesAtOnce ?: 2
-        val pro = PlanCaps.PRO_VALUES.enginesAtOnce ?: 8
-        return when {
-            !PlanCaps.proVisible -> t("Free: {0} engines at once. Pro: no limit.", "$free")
-            SessionManager.tier == "pro" -> t("Pro: {0} engines at once. Max: no limit.", "$pro")
-            SessionManager.tier == "lite" -> t("Lite: {0} engines at once. Pro: {1}. Max: no limit.", "${PlanCaps.LITE_VALUES.enginesAtOnce ?: free}", "$pro")
-            else -> t("Free: {0} engines at once. Pro: {1}. Max: no limit.", "$free", "$pro")
-        }
+        val pro = PlanCaps.PRO_VALUES.enginesAtOnce ?: 5
+        // owner dec05: paid = up to 5 engines at once
+        return if (Subscription.active) t("Pro: up to {0} engines at once. Remove one to add another.", "$pro")
+            else t("Free: {0} engines at once. Pro: up to {1}.", "$free", "$pro")
     }
 }

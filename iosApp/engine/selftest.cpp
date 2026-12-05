@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <unistd.h>
 
 static bool waitFor(long s, const char *prefix, std::string *got = nullptr) {
     for (;;) {
@@ -120,6 +121,30 @@ int main(int argc, char **argv) {
         for (int k = 0; k < 4; ++k) if (!waitFor(ss[k], "readyok")) { std::fprintf(stderr, "FAIL: %s readyok\n", names[k]); return 1; }
         for (int k = 0; k < 4; ++k) { send(ss[k], "position startpos moves e2e4"); send(ss[k], "go depth 12"); }
         for (int k = 0; k < 4; ++k) if (!waitFor(ss[k], "bestmove")) { std::fprintf(stderr, "FAIL: %s bestmove together\n", names[k]); return 1; }
+    }
+
+    std::fprintf(stderr, "4c. Hash / Threads / ucinewgame sent WHILE Clover searches (owner dec05 crash: HashTable::save)\n");
+    {
+        const char *cnet = std::getenv("RC_NET_CLOVER");
+        long sc = rc_engine_start("clover");
+        send(sc, "uci");
+        if (!waitFor(sc, "uciok")) { std::fprintf(stderr, "FAIL: clover uciok\n"); return 1; }
+        if (cnet && *cnet && std::strcmp(cnet, "-") != 0) send(sc, std::string("setoption name EvalFile value ") + cnet);
+        send(sc, "setoption name Threads value 2");
+        send(sc, "isready");
+        if (!waitFor(sc, "readyok")) { std::fprintf(stderr, "FAIL: clover readyok\n"); return 1; }
+        for (int k = 0; k < 6; ++k) {
+            send(sc, "position startpos moves e2e4 e7e5");
+            send(sc, "go infinite");
+            usleep(150 * 1000);
+            send(sc, std::string("setoption name Hash value ") + (k % 2 ? "16" : "64"));   // used to free the table under the search
+            send(sc, "ucinewgame");
+            send(sc, "setoption name Threads value " + std::to_string(1 + k % 2));
+        }
+        send(sc, "position startpos");
+        send(sc, "go depth 10");
+        if (!waitFor(sc, "bestmove")) { std::fprintf(stderr, "FAIL: clover after changes during search\n"); return 1; }
+        send(sc, "quit");
     }
 
     std::fprintf(stderr, "5. the other engines (net from RC_NET_<ENGINE>), then back to Stockfish\n");

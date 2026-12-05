@@ -24,7 +24,20 @@ interface IosEngine {
 
     /** Ends the session and unblocks its waiting [readLine] with null. */
     fun stop(session: Long)
+
+    /** MB the app may still take before iOS ends it (os_proc_available_memory); 0 = unknown (simulator). */
+    fun availableMemoryMb(): Long
 }
+
+/**
+ * owner dec05 "crashed after having all engines": an engine stays in memory once started (its net + tables), and
+ * about 30 engines with their nets are more than an iPhone lets one app hold - iOS ended the app. A NEW engine now
+ * starts only when the app still has room for the biggest net (+ its tables and hash); otherwise its panel says
+ * so and every engine already running keeps analysing.
+ */
+private const val NEW_ENGINE_NEEDS_MB = 400L
+@Volatile
+private var residentEngines: Set<String> = emptySet()
 
 object IosEngineBridge {
     /** Set once by the Swift app. Null = no engine is linked into this build. */
@@ -137,7 +150,13 @@ actual fun nativeEnginePath(engine: String): String? =
 actual fun startNativeEngine(path: String, workingDir: String): NativeEngineProcess {
     val bridge = IosEngineBridge.engine
         ?: throw IllegalStateException("The chess engine is not linked into this build")
+    if (path !in residentEngines) {
+        val free = bridge.availableMemoryMb()
+        if (free in 1 until NEW_ENGINE_NEEDS_MB)
+            throw IllegalStateException("phone memory is full ($free MB left). Remove an engine to add this one.")
+    }
     val session = bridge.start(path)
     if (session <= 0L) throw IllegalStateException("The $path engine did not start")
+    residentEngines = residentEngines + path
     return NativeEngineProcess(session, bridge)
 }

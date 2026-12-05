@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 import UIKit
 import Shared
 
@@ -30,6 +31,7 @@ final class LinkedEngine: NSObject, IosEngine {
         return String(cString: p)
     }
     func stop(session: Int64) { rc_engine_stop(Int(session)) }
+    func availableMemoryMb() -> Int64 { Int64(os_proc_available_memory() / 1_048_576) }
 }
 
 @main

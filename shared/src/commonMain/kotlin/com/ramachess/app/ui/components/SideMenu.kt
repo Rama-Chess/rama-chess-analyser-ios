@@ -1,5 +1,5 @@
 // Rama Chess Analyser - GPL-3.0. The side menu (owner dec03): the ☰ icon beside "Rama Chess Analyser" opens it.
-// Pieces & Board, Pro (all engines) + Restore Purchases, Engines, Credits & Licences, Light / Dark mode.
+// Pieces & Board, Pro (all engines) + Restore Purchases, Engines, Credits & Licences, Source, More apps, Light / Dark mode.
 // No sign-in: the Apple ID is the account, the notes are backed up in the user's own iCloud.
 package com.ramachess.app.ui.components
 
@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
@@ -54,6 +55,7 @@ import com.ramachess.app.ui.theme.*
 object SideMenuState { var isOpen by mutableStateOf(false) }
 
 const val SOURCE_URL = "https://github.com/Rama-Chess/rama-chess-analyser-ios"
+const val MORE_APPS_URL = "https://apps.apple.com/app/id6834439663"
 
 @Composable
 fun SideMenu(open: Boolean, onClose: () -> Unit, onEngines: () -> Unit, onCredits: () -> Unit) {
@@ -107,6 +109,9 @@ fun SideMenu(open: Boolean, onClose: () -> Unit, onEngines: () -> Unit, onCredit
                 MenuRow(Icons.Filled.Gavel, t("Credits & Licences"), t("The engines' authors and licences")) { onClose(); onCredits() }
                 MenuDivider()
                 MenuRow(Icons.Filled.Code, t("Source code"), t("Open source (GPL-3.0) on GitHub")) { uri.openUri(SOURCE_URL) }
+                MenuDivider()
+                // owner dec05: "add more apps option" - Rama Chess on the App Store (its page lists our other apps too)
+                MenuRow(Icons.Filled.Apps, t("More apps"), t("Rama Chess: play bots, puzzles, online games")) { runCatching { uri.openUri(MORE_APPS_URL) } }
             }
             Spacer(Modifier.height(12.dp))
             MenuGroup {

@@ -4,8 +4,7 @@
 //   2. a re-opened session works and the stopped one reads NULL
 //   3. an engine that calls exit() (net file missing) ends only its thread, the test program lives on,
 //      and the engine can be started again (its main() runs a second time)
-//   4. switching engines: Stockfish 19 Lite (its own net), then back to Stockfish 19 - the old engine's
-//      main() must end and the new one take the pipes
+//   4. two engines at once (dec05): Stockfish 19 and Lite search at the same time, each on its own input/output
 // Usage: RC_SF_NET=<Stockfish .nnue> RC_SFLITE_NET=<Stockfish Lite .nnue> selftest
 // (an environment variable, not an argument: on Windows Stockfish reads the program's real command line)
 #include "rc_engine.h"
@@ -74,14 +73,28 @@ int main(int argc, char **argv) {
     if (!waitFor(s3, "uciok")) { std::fprintf(stderr, "FAIL: uciok after exit\n"); return 1; }
     if (!search(s3, net, 10)) { std::fprintf(stderr, "FAIL: search after exit\n"); return 1; }
 
-    std::fprintf(stderr, "4. switch to Stockfish Lite and back\n");
+    std::fprintf(stderr, "4. TWO engines at the same time: Stockfish 19 + Stockfish Lite search together (owner dec05)\n");
     const char *liteNet = std::getenv("RC_SFLITE_NET");
     if (liteNet && *liteNet) {
         long s4 = rc_engine_start("stockfish-lite");
         if (s4 <= 0) { std::fprintf(stderr, "FAIL: start lite\n"); return 1; }
         send(s4, "uci");
         if (!waitFor(s4, "uciok")) { std::fprintf(stderr, "FAIL: lite uciok\n"); return 1; }
+        send(s4, std::string("setoption name EvalFile value ") + liteNet);
+        send(s4, "isready");
+        if (!waitFor(s4, "readyok")) { std::fprintf(stderr, "FAIL: lite readyok\n"); return 1; }
+        // both go at once; each answer must come on its own session
+        send(s3, "position startpos moves d2d4");
+        send(s4, "position startpos moves c2c4");
+        send(s3, "go depth 14");
+        send(s4, "go depth 14");
+        std::string b3, b4;
+        if (!waitFor(s4, "bestmove", &b4)) { std::fprintf(stderr, "FAIL: lite bestmove while Stockfish searches\n"); return 1; }
+        if (!waitFor(s3, "bestmove", &b3)) { std::fprintf(stderr, "FAIL: Stockfish lost its session when Lite started\n"); return 1; }
+        std::fprintf(stderr, "  together: SF19 %s | Lite %s\n", b3.c_str(), b4.c_str());
         if (!search(s4, liteNet, 10)) { std::fprintf(stderr, "FAIL: lite search\n"); return 1; }
+        send(s4, "quit");   // a removed panel really ends its engine
+        rc_engine_stop(s4);
         long s5 = rc_engine_start("stockfish");
         if (s5 <= 0) { std::fprintf(stderr, "FAIL: back to stockfish\n"); return 1; }
         send(s5, "uci");
@@ -120,6 +133,8 @@ int main(int argc, char **argv) {
         if (*o.opt && std::strcmp(onet, "-") != 0) send(s, std::string("setoption name ") + o.opt + " value " + onet);
         if (*o.opt2 && onet2 && *onet2) send(s, std::string("setoption name ") + o.opt2 + " value " + onet2);
         if (!search(s, nullptr, 10)) { std::fprintf(stderr, "FAIL: %s search\n", o.name); return 1; }
+        send(s, "quit");   // ends it: the next engine does not share its memory
+        rc_engine_stop(s);
     }
     {
         long s6 = rc_engine_start("stockfish");

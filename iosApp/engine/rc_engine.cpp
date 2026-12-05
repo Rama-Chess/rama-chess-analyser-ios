@@ -1,42 +1,30 @@
 // Rama Chess Analyser engine glue (see rc_engine.h).
 //
-// Every engine's own main() (renamed, e.g. sf_main.cpp) runs on a thread with a big stack. Its stdin / stdout
-// become pipes: the app writes UCI lines into one, a pump thread reads the other. The app itself never reads
-// stdin, and anything else the app prints to stdout is filtered out by the pump (only UCI answers pass), so
-// taking fd 0 and fd 1 is safe.
-//
-// One engine is resident at a time (the analyser shows one engine). Switching engines: "quit" to the resident
-// one, wait until its main() has returned and the pump has seen the end marker, then start the next engine.
+// Owner dec05: "2 engines must analyse at the same time on iPhone". Each engine has its OWN input and output
+// (a "slot"), so any number of engines run side by side, each its main() on a thread with a big stack.
+//   - input: a pipe per slot. The engine reads it through its own stdin / std::cin (rc_engine_io.cpp, linked
+//     INTO that engine's prelinked object, defines __stdinp / std::cin there) or STDIN_FILENO (prefix macro).
+//   - output: the engine's own stdout / std::cout / printf go straight into this file (rc_engine_slot_write),
+//     which cuts them into lines; only UCI answers are kept for the app, the rest goes to the log.
+// The app's own stdin / stdout are never touched any more.
 #include "rc_engine.h"
 
+#include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <deque>
-#include <iostream>
 #include <mutex>
 #include <string>
 
 extern "C" {
 #include <fcntl.h>
 #include <pthread.h>
+#include <sys/select.h>
+#include <unistd.h>
 #ifdef __APPLE__
 #include <pthread/qos.h>
-#endif
-#ifdef _WIN32   // only for the self-test on the Windows build machine
-#include <io.h>
-#define pipe(fds) _pipe(fds, 1 << 16, _O_BINARY)
-#define dup _dup
-#define dup2 _dup2
-#define write _write
-#define STDIN_FILENO 0
-#define STDOUT_FILENO 1
-#define STDERR_FILENO 2
-typedef int ssize_t_rc;
-#else
-#include <unistd.h>
-typedef ssize_t ssize_t_rc;
 #endif
 }
 
@@ -114,28 +102,38 @@ const EngineEntry kEngines[] = {
     {"minic", rc_minic_main},
 };
 
-const EngineEntry *findEngine(const char *name) {
-    for (const EngineEntry &e : kEngines)
-        if (std::strcmp(e.name, name) == 0) return &e;
-    return nullptr;
+const int kCount = (int)(sizeof(kEngines) / sizeof(kEngines[0]));
+
+int findIndex(const char *name) {
+    if (!name) return -1;
+    for (int i = 0; i < kCount; ++i)
+        if (std::strcmp(kEngines[i].name, name) == 0) return i;
+    return -1;
 }
 
-// Printed by the engine thread after its main() returned; the pump turns it into "engine gone".
-const char kEndMarker[] = "rc-engine-ended-7f3a";
+// session id = (counter << 6) | slot: the slot is in the id, so every call finds its engine without a table.
+const int kSlotBits = 6;
+static_assert(sizeof(kEngines) / sizeof(kEngines[0]) < (1 << 6), "more than 63 engines: widen kSlotBits");
 
-std::once_flag g_once;
-bool g_pipesOk = false;
-std::mutex g_mtx;
-std::condition_variable g_cv;
-std::deque<std::string> g_lines;
-long g_session = 0;
-const EngineEntry *g_resident = nullptr;   // the engine whose main() is running, or null
-bool g_engineAlive = false;                // its main() has not ended yet (as seen by the pump)
-bool g_uciSent = false;                    // the resident engine has been told "uci" (some answer isready only after it)
-bool g_syncing = false;                    // after a re-open: drop old output until our own "readyok"
-int g_in[2] = {-1, -1};                    // app -> engine (engine's stdin)
-int g_out[2] = {-1, -1};                   // engine -> app (engine's stdout)
-int g_log = -1;                            // the app's real stderr, for lines that are not UCI
+struct Slot {
+    std::mutex m;
+    std::condition_variable cv;
+    long session = 0;             // the open session, 0 = none
+    bool alive = false;           // its main() is running
+    bool quitting = false;        // told "quit": main() is about to return
+    bool uciSent = false;         // some engines answer isready only after "uci"
+    bool syncing = false;         // after a re-open: drop old output up to our own "readyok"
+    int gen = 0;                  // launch number: a thread of an older launch never ends the new one
+    int inRd = -1, inWr = -1;     // app -> engine pipe
+    std::string partial;          // output not yet ended by a newline
+    std::deque<std::string> lines;
+};
+Slot g_slots[64];
+std::mutex g_counterMtx;
+long g_counter = 0;
+int g_log = -1;
+thread_local int t_slot = -1;     // the slot whose engine owns this thread (search threads inherit it)
+thread_local int t_gen = 0;       // and which launch of it
 
 bool isUciAnswer(const std::string &l) {
     static const char *const words[] = {"id", "uciok", "readyok", "bestmove", "info", "option", "copyprotection", "registration"};
@@ -147,197 +145,248 @@ bool isUciAnswer(const std::string &l) {
 }
 
 void writeFd(int fd, const char *p, size_t left) {
-    while (left > 0) {
-        ssize_t_rc n = write(fd, p, (unsigned)left);
+    while (left > 0 && fd >= 0) {
+        ssize_t n = write(fd, p, left);
         if (n <= 0) return;
         p += n;
         left -= (size_t)n;
     }
 }
 
-void writeRaw(const std::string &s) { writeFd(g_in[1], s.data(), s.size()); }
-
 void logLine(const std::string &s) {
-    if (g_log < 0) return;
+    if (g_log < 0) g_log = dup(STDERR_FILENO);
     std::string l = "[rc_engine] " + s + "\n";
     writeFd(g_log, l.data(), l.size());
 }
 
-/** Called on the engine thread when its main() is over (returned, or rc_engine_fatal). */
-void announceEnd() {
-    std::cout.flush();
-    std::fflush(stdout);
-    std::string l = std::string("\n") + kEndMarker + "\n";
-    writeFd(g_out[1], l.data(), l.size());
+/** One finished output line of slot [i] (called with its mutex held). */
+void takeLine(int i, std::string &line) {
+    Slot &s = g_slots[i];
+    while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+    if (line.empty()) return;
+    if (!isUciAnswer(line)) { logLine(std::string(kEngines[i].name) + ": " + line); return; }
+    if (s.session == 0) return;                       // nobody listens: dropped
+    if (s.syncing) { if (line == "readyok") s.syncing = false; return; }
+    if (s.lines.size() > 20000) s.lines.pop_front(); // a reader that stopped reading never grows memory without end
+    s.lines.push_back(std::move(line));
+    s.cv.notify_all();
+}
+
+/** The engine thread of slot [i] is over (main() returned, or the engine called exit()). */
+void announceEnd(int i, int gen) {
+    Slot &s = g_slots[i];
+    std::lock_guard<std::mutex> lock(s.m);
+    if (gen != s.gen) return;   // an older launch of this engine ended late: the running one is not touched
+    if (!s.partial.empty()) { std::string l; l.swap(s.partial); takeLine(i, l); }
+    logLine(std::string("engine ended: ") + kEngines[i].name);
+    s.alive = false;
+    s.quitting = false;
+    s.cv.notify_all();
 }
 
 void *engineThread(void *arg) {
-    const EngineEntry *e = static_cast<const EngineEntry *>(arg);
+    int i = (int)((intptr_t)arg & 0xff), gen = (int)((intptr_t)arg >> 8);
+    t_slot = i;
+    t_gen = gen;
 #ifdef __APPLE__
-    // search threads run below the UI (QoS utility): with every core busy the screen must not freeze
+    // below the UI (QoS utility): the screen stays smooth, iOS may use the efficiency cores and cool the phone
     pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
 #endif
     char name[32];
-    std::snprintf(name, sizeof(name), "%s", e->name);
+    std::snprintf(name, sizeof(name), "%s", kEngines[i].name);
     char *argv[] = {name, nullptr};
-    e->main(1, argv);
-    announceEnd();
+    kEngines[i].main(1, argv);
+    announceEnd(i, gen);
     return nullptr;
 }
 
-void *pumpThread(void *) {
-    FILE *f = fdopen(g_out[0], "r");
-    if (!f) return nullptr;
-    static char buf[1 << 16];
-    std::string line;
-    while (fgets(buf, sizeof(buf), f)) {
-        line.append(buf);
-        if (line.empty() || line.back() != '\n') continue;   // a very long line: keep reading
-        while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();
-        if (line == kEndMarker) {
-            std::lock_guard<std::mutex> lock(g_mtx);
-            logLine(std::string("engine ended: ") + (g_resident ? g_resident->name : "?"));
-            g_engineAlive = false;
-            g_resident = nullptr;
-            g_cv.notify_all();
-            line.clear();
-            continue;
-        }
-        if (!isUciAnswer(line)) {
-            if (!line.empty()) logLine("not UCI: " + line);
-            line.clear();
-            continue;
-        }
-        std::lock_guard<std::mutex> lock(g_mtx);
-        if (g_syncing) {
-            if (line == "readyok") g_syncing = false;   // everything before it belonged to an older session
-        } else {
-            g_lines.push_back(line);
-            g_cv.notify_all();
-        }
-        line.clear();
-    }
-    std::lock_guard<std::mutex> lock(g_mtx);
-    g_pipesOk = false;
-    g_engineAlive = false;
-    g_cv.notify_all();
-    return nullptr;
-}
-
-bool openPipes() {
-    if (pipe(g_in) != 0 || pipe(g_out) != 0) return false;
-    g_log = dup(STDERR_FILENO);
-    std::fflush(stdout);
-    if (dup2(g_in[0], STDIN_FILENO) < 0 || dup2(g_out[1], STDOUT_FILENO) < 0) return false;
-    pthread_t t;
-    if (pthread_create(&t, nullptr, pumpThread, nullptr) != 0) return false;
-    pthread_detach(t);
-    return true;
-}
-
-/** Starts [e]'s main() on a new thread. Called with g_mtx held. */
-bool launch(const EngineEntry *e) {
+/** Starts slot [i]'s main() on a new thread with a fresh input pipe. Called with its mutex held. */
+bool launch(int i) {
+    Slot &s = g_slots[i];
+    if (s.inRd >= 0) close(s.inRd);
+    if (s.inWr >= 0) close(s.inWr);
+    s.inRd = s.inWr = -1;
+    int fds[2];
+    if (pipe(fds) != 0) { logLine("pipe failed"); return false; }
+    fcntl(fds[1], F_SETFD, FD_CLOEXEC);
+    fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+    s.inRd = fds[0];
+    s.inWr = fds[1];
+    s.partial.clear();
+    s.lines.clear();
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, 16 * 1024 * 1024);
     pthread_t t;
-    int rc = pthread_create(&t, &attr, engineThread, const_cast<EngineEntry *>(e));
+    ++s.gen;
+    int rc = pthread_create(&t, &attr, engineThread, (void *)(intptr_t)(i | (s.gen << 8)));
     pthread_attr_destroy(&attr);
     if (rc != 0) return false;
     pthread_detach(t);
-    g_resident = e;
-    g_engineAlive = true;
-    g_uciSent = false;
-    g_syncing = false;
+    s.alive = true;
+    s.quitting = false;
+    s.uciSent = false;
+    s.syncing = false;
     return true;
+}
+
+struct ThreadStart { void *(*start)(void *); void *arg; int slot; int gen; };
+void *threadTrampoline(void *p) {
+    ThreadStart ts = *static_cast<ThreadStart *>(p);
+    delete static_cast<ThreadStart *>(p);
+    t_slot = ts.slot;
+    t_gen = ts.gen;
+    return ts.start(ts.arg);
 }
 
 }  // namespace
 
-extern "C" long rc_engine_start(const char *name) {
-    if (name == nullptr) return 0;
-    const EngineEntry *e = findEngine(name);
-    if (!e) return 0;
-    std::call_once(g_once, [] { g_pipesOk = openPipes(); });
-    std::unique_lock<std::mutex> lock(g_mtx);
-    if (!g_pipesOk) return 0;
-    ++g_session;   // any reader of an older session gets NULL from now on
-    g_lines.clear();
-    g_cv.notify_all();
+// ---- called by the engines (rc_engine_io.cpp, rc_engine_prefix.h) --------------------------------------------
 
-    if (g_engineAlive && g_resident == e) {
+extern "C" int rc_engine_slot_index(const char *name) { return findIndex(name); }
+
+extern "C" long rc_engine_slot_read(int i, void *buf, unsigned long n) {
+    if (i < 0 || i >= kCount) return 0;
+    if (t_slot == i && t_gen != g_slots[i].gen) return 0;   // a thread of an older launch: end of input for it
+    int fd = g_slots[i].inRd;
+    if (fd < 0) return 0;
+    for (;;) {
+        ssize_t r = read(fd, buf, n);
+        if (r < 0 && errno == EINTR) continue;
+        return r < 0 ? 0 : (long)r;
+    }
+}
+
+extern "C" void rc_engine_slot_write(int i, const char *p, unsigned long n) {
+    if (i < 0 || i >= kCount || p == nullptr) return;
+    Slot &s = g_slots[i];
+    std::lock_guard<std::mutex> lock(s.m);
+    if (t_slot == i && t_gen != s.gen) return;   // late output of an older launch
+    for (unsigned long k = 0; k < n; ++k) {
+        if (p[k] == '\n') { std::string l; l.swap(s.partial); takeLine(i, l); }
+        else if (s.partial.size() < (1u << 20)) s.partial += p[k];
+    }
+}
+
+extern "C" int rc_engine_stdin_fd(const char *name) {
+    int i = findIndex(name);
+    return i < 0 ? -1 : g_slots[i].inRd;
+}
+
+/** select() for engines that poll their input with a fixed fd count (Arasan: select(16, ...)). */
+extern "C" int rc_engine_select(int n, fd_set *r, fd_set *w, fd_set *e, struct timeval *t) {
+    int top = n;
+    for (int fd = 0; fd < FD_SETSIZE; ++fd)
+        if ((r && FD_ISSET(fd, r)) || (w && FD_ISSET(fd, w)) || (e && FD_ISSET(fd, e))) top = fd + 1 > top ? fd + 1 : top;
+    return select(top, r, w, e, t);
+}
+
+// ---- called by the app (rc_engine.h) ----------------------------------------------------------------------
+
+extern "C" long rc_engine_start(const char *name) {
+    int i = findIndex(name);
+    if (i < 0) return 0;
+    Slot &s = g_slots[i];
+    std::unique_lock<std::mutex> lock(s.m);
+    long id;
+    { std::lock_guard<std::mutex> c(g_counterMtx); id = (++g_counter << kSlotBits) | i; }
+    s.session = id;   // any reader of an older session of THIS engine gets NULL from now on
+    s.lines.clear();
+    s.cv.notify_all();
+    if (s.alive && !s.quitting) {
         // Re-open the same engine: end the old search and drop its late output up to our own readyok.
-        // Not before "uci" - some engines answer isready only once a "uci" has told them the protocol.
-        if (g_uciSent) {
-            g_syncing = true;
-            writeRaw("stop\nisready\n");
+        if (s.uciSent) {
+            s.syncing = true;
+            int fd = s.inWr;
+            lock.unlock();
+            writeFd(fd, "stop\nisready\n", 13);
         }
-        return g_session;
+        return id;
     }
-    if (g_engineAlive) {
-        // Another engine is resident: let its main() return first (they share the pipes).
-        logLine(std::string("switching ") + g_resident->name + " -> " + e->name);
-        writeRaw("stop\nquit\n");
-        if (!g_cv.wait_for(lock, std::chrono::seconds(10), [] { return !g_engineAlive; })) {
-            logLine("the old engine did not quit");
-            return 0;
-        }
-        g_lines.clear();
+    if (s.alive && !s.cv.wait_for(lock, std::chrono::seconds(10), [&] { return !s.alive; })) {
+        logLine(std::string(name) + " did not quit");
+        return 0;
     }
-    if (!launch(e)) return 0;
-    return g_session;
+    if (s.session != id) return 0;   // another start() came meanwhile
+    if (!launch(i)) return 0;
+    return id;
 }
 
 extern "C" void rc_engine_write_line(long session, const char *line) {
-    if (line == nullptr) return;
-    std::lock_guard<std::mutex> lock(g_mtx);
-    if (session != g_session || !g_engineAlive) return;
+    if (line == nullptr || session <= 0) return;
+    int i = (int)(session & ((1 << kSlotBits) - 1));
+    if (i >= kCount) return;
+    Slot &s = g_slots[i];
     std::string l(line);
-    if (l == "quit") l = "stop";   // the engine stays resident; only a switch to another engine ends it
-    if (l == "uci") g_uciSent = true;
-    writeRaw(l + "\n");
+    int fd;
+    {
+        std::lock_guard<std::mutex> lock(s.m);
+        if (session != s.session || !s.alive || s.quitting) return;
+        if (l == "uci") s.uciSent = true;
+        // "quit" really ends the engine now (several engines live side by side: a removed panel frees its hash + net)
+        if (l == "quit") s.quitting = true;
+        fd = s.inWr;
+    }
+    l += "\n";
+    writeFd(fd, l.data(), l.size());   // outside the lock: the engine may be printing right now
 }
 
 extern "C" const char *rc_engine_read_line(long session) {
     thread_local std::string out;
-    std::unique_lock<std::mutex> lock(g_mtx);
-    g_cv.wait(lock, [&] { return session != g_session || !g_engineAlive || !g_lines.empty(); });
-    if (session != g_session || g_lines.empty()) return nullptr;
-    out = std::move(g_lines.front());
-    g_lines.pop_front();
+    if (session <= 0) return nullptr;
+    int i = (int)(session & ((1 << kSlotBits) - 1));
+    if (i >= kCount) return nullptr;
+    Slot &s = g_slots[i];
+    std::unique_lock<std::mutex> lock(s.m);
+    s.cv.wait(lock, [&] { return session != s.session || !s.alive || !s.lines.empty(); });
+    if (session != s.session || s.lines.empty()) return nullptr;
+    out = std::move(s.lines.front());
+    s.lines.pop_front();
     return out.c_str();
 }
 
 extern "C" void rc_engine_stop(long session) {
-    std::lock_guard<std::mutex> lock(g_mtx);
-    if (session != g_session) return;
-    ++g_session;   // no session is open until the next start
-    g_lines.clear();
-    if (g_engineAlive) writeRaw("stop\n");
-    g_cv.notify_all();
+    if (session <= 0) return;
+    int i = (int)(session & ((1 << kSlotBits) - 1));
+    if (i >= kCount) return;
+    Slot &s = g_slots[i];
+    int fd = -1;
+    {
+        std::lock_guard<std::mutex> lock(s.m);
+        if (session != s.session) return;
+        s.session = 0;   // no session is open until the next start
+        s.lines.clear();
+        if (s.alive && !s.quitting) fd = s.inWr;
+        s.cv.notify_all();
+    }
+    if (fd >= 0) writeFd(fd, "stop\n", 5);
 }
 
 extern "C" void rc_engine_fatal(int code) {
-    logLine("engine called exit(" + std::to_string(code) + "): only its thread ends");
-    // Only the engine's main thread ends cleanly here; a search thread that fails leaves the engine stuck,
-    // and the next start() of another engine reports the failure instead of closing the app.
-    announceEnd();
+    int i = t_slot;
+    logLine("engine " + std::string(i >= 0 ? kEngines[i].name : "?") + " called exit(" + std::to_string(code) + "): only its thread ends");
+    // Only the engine's own thread ends here; a search thread that fails leaves that engine stuck, the next
+    // start() of it then waits for its end and reports the failure instead of closing the app.
+    if (i >= 0) announceEnd(i, t_gen);
     pthread_exit(nullptr);
 }
 
-// Engine threads get 8 MB of stack, as on Linux / Android (rc_engine_prefix.h routes pthread_create here).
-// A thread that asks for its own size keeps it.
+// Engine threads get 8 MB of stack, as on Linux / Android (rc_engine_prefix.h routes pthread_create here),
+// run below the UI, and know their engine's slot (for rc_engine_fatal). A thread that asks for its own size keeps it.
 extern "C" int rc_pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*start)(void *), void *arg) {
-    if (attr) return pthread_create(thread, attr, start, arg);
+    ThreadStart *ts = new ThreadStart{start, arg, t_slot, t_gen};
     pthread_attr_t big;
-    pthread_attr_init(&big);
-    pthread_attr_setstacksize(&big, 8 * 1024 * 1024);
+    const pthread_attr_t *use = attr;
+    if (!attr) {
+        pthread_attr_init(&big);
+        pthread_attr_setstacksize(&big, 8 * 1024 * 1024);
 #ifdef __APPLE__
-    // owner dec05 "engines heat up": search threads run at QoS utility (below the UI), so iOS may place them on the
-    // efficiency cores and slow them when the phone gets warm, instead of every core flat out at full clock.
-    pthread_attr_set_qos_class_np(&big, QOS_CLASS_UTILITY, 0);
+        pthread_attr_set_qos_class_np(&big, QOS_CLASS_UTILITY, 0);
 #endif
-    int rc = pthread_create(thread, &big, start, arg);
-    pthread_attr_destroy(&big);
+        use = &big;
+    }
+    int rc = pthread_create(thread, use, threadTrampoline, ts);
+    if (!attr) pthread_attr_destroy(&big);
+    if (rc != 0) delete ts;
     return rc;
 }

@@ -19,3 +19,26 @@ int rc_pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*sta
 #endif
 #define exit(code) rc_engine_fatal(code)
 #define pthread_create rc_pthread_create
+
+// Owner dec05: several engines at once. Each engine has its own input (rc_engine.cpp slot). Engines that poll
+// STDIN_FILENO with select()/read() (Arasan, Rodent, Marvin) get their slot's pipe instead of the app's fd 0.
+#ifdef RC_ENGINE_NAME
+#include <unistd.h>
+#include <sys/select.h>
+#ifdef __cplusplus
+extern "C" int rc_engine_stdin_fd(const char *name);
+#else
+int rc_engine_stdin_fd(const char *name);
+#endif
+#undef STDIN_FILENO
+#define STDIN_FILENO rc_engine_stdin_fd(RC_ENGINE_NAME)
+#ifdef RC_FIX_SELECT
+// Arasan polls with select(16, ...): the slot's pipe may have a higher number - count it in.
+#ifdef __cplusplus
+extern "C" int rc_engine_select(int n, fd_set *r, fd_set *w, fd_set *e, struct timeval *t);
+#else
+int rc_engine_select(int n, fd_set *r, fd_set *w, fd_set *e, struct timeval *t);
+#endif
+#define select(n, r, w, e, t) rc_engine_select(n, r, w, e, t)
+#endif
+#endif

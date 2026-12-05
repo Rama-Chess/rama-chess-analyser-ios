@@ -78,8 +78,10 @@ class StockfishEngine private constructor(private val context: Context, private 
          * other engine gets its own process, kept while its panel is open.
          */
         fun forEngine(context: Context, id: String): StockfishEngine {
-            val main = getInstance(context, if (com.ramachess.platform.platformLinksEngines) id else null)
-            if (com.ramachess.platform.platformOnlyEngine() != null || com.ramachess.platform.platformLinksEngines) return main   // iOS: one engine runs at a time inside the app
+            val main = getInstance(context)
+            // iOS (owner dec05): every engine has its own input/output inside the app, so each panel gets its own engine
+            // like on Android (before, all panels shared one engine that always ran Stockfish 19).
+            if (com.ramachess.platform.platformOnlyEngine() != null) return main
             if (id == main.activeId.value || id == "sf19" || (id == "sf19lite" && !EngineStore.isInstalled(context, "sf19"))) return main
             val spec = EngineStore.spec(id)
             if (spec == null || !EngineStore.isInstalled(context, spec)) return main
@@ -122,8 +124,8 @@ class StockfishEngine private constructor(private val context: Context, private 
 
         /** iOS memory warning (dec05): the engine's Hash drops to 64 MB at once (it is inside the app: jetsam kills all). */
         fun onMemoryWarning() {
-            val e = INSTANCE ?: return
-            if (e.appliedHashMb > 64) { Log.w(TAG, "memory warning: Hash ${e.appliedHashMb} -> 64 MB"); e.setHashMb(64) }
+            val all = listOfNotNull(INSTANCE) + synchronized(this) { OTHERS.values.toList() }
+            all.forEach { e -> if (e.appliedHashMb > 64) { Log.w(TAG, "memory warning: Hash ${e.appliedHashMb} -> 64 MB"); e.setHashMb(64) } }
         }
 
         /**

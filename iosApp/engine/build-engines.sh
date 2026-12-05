@@ -36,14 +36,14 @@ case "$src" in
   *.c)
     if [ "$RC_CMODE" = cxx ]; then
       # shellcheck disable=SC2086
-      exec $RC_CXX_BIN $RC_BASE $RC_CXXFLAGS -x c++ -c "$src" -o "$o"
+      exec $RC_CXX_BIN $RC_BASE $RC_ENGINE_DEF $RC_CXXFLAGS -x c++ -c "$src" -o "$o"
     else
       # shellcheck disable=SC2086
-      exec $RC_CC_BIN $RC_CBASE $RC_CFLAGS -c "$src" -o "$o"
+      exec $RC_CC_BIN $RC_CBASE $RC_ENGINE_DEF $RC_CFLAGS -c "$src" -o "$o"
     fi ;;
   *)
     # shellcheck disable=SC2086
-    exec $RC_CXX_BIN $RC_BASE $RC_CXXFLAGS -c "$src" -o "$o" ;;
+    exec $RC_CXX_BIN $RC_BASE $RC_ENGINE_DEF $RC_CXXFLAGS -c "$src" -o "$o" ;;
 esac
 ONE
 
@@ -51,8 +51,9 @@ ONE
 # Sources are relative to the source dir. cmode cxx: .c files are compiled as C++ (Fathom in C++ engines).
 build_engine() {
   name=$1; sym=$2; wrapper=$3; dir=$4; export RC_CXXFLAGS="$5" RC_CFLAGS="$6" RC_CMODE="$7"; shift 7
+  export RC_ENGINE_DEF="-DRC_ENGINE_NAME=\"$name\""
   obj="$OUT/$name.o"
-  if [ -f "$obj" ] && [ -z "$(find "$wrapper" "$dir" rc_engine_prefix.h build-engines.sh -newer "$obj" -type f 2>/dev/null | head -1)" ]; then
+  if [ -f "$obj" ] && [ -z "$(find "$wrapper" "$dir" rc_engine_prefix.h rc_engine_io.cpp build-engines.sh -newer "$obj" -type f 2>/dev/null | head -1)" ]; then
     echo "$name: up to date"; return 0
   fi
   echo "$name: compiling $(($# + 1)) files"
@@ -61,6 +62,9 @@ build_engine() {
   for f in "$@"; do echo "$dir/$f"; done > "$work.list"
   echo "$wrapper" >> "$work.list"
   xargs -P "$JOBS" -I{} sh "$OUT/compile-one.sh" "$work" {} < "$work.list"
+  # the engine's own stdin/stdout/cin/cout/printf (owner dec05: engines side by side) - bound inside this object
+  # shellcheck disable=SC2086
+  $CXX $BASE -fno-builtin "-DRC_ENGINE_NAME=\"$name\"" -c rc_engine_io.cpp -o "$work/zz_rc_engine_io.o"
   # -r: one relocatable object; only the entry stays global, the rest is made local (no clashes)
   xcrun --sdk "$SDK" ld -r -arch arm64 -exported_symbol "_$sym" "$work"/*.o -o "$obj"
   echo "$name: $(du -k "$obj" | cut -f1) KB"
@@ -141,7 +145,7 @@ build_engine laser rc_laser_main wrappers/laser.cpp laser/src '-std=c++11' "" cx
 
 # --- Arasan 26.1 (MIT, Jon Dart; its net is MIT too) --------------------------------------------------------
 build_engine arasan rc_arasan_main wrappers/arasan.cpp arasan/src \
-  "-std=c++17 -fno-rtti -fno-strict-aliasing -DUSE_INTRINSICS -DUSE_ASM -D_64BIT -DSYZYGY_TBS -DSMP_STATS -DARASAN_VERSION=26.1 -DNETWORK=arasanv8-20261005.nnue -DRAMA_NO_EXIT_WITHOUT_NET -DSIMD -DNEON -I$PWD/arasan/src -I$PWD/arasan/src/nnue" \
+  "-std=c++17 -fno-rtti -fno-strict-aliasing -DUSE_INTRINSICS -DUSE_ASM -D_64BIT -DSYZYGY_TBS -DSMP_STATS -DARASAN_VERSION=26.1 -DRC_FIX_SELECT -DNETWORK=arasanv8-20261005.nnue -DRAMA_NO_EXIT_WITHOUT_NET -DSIMD -DNEON -I$PWD/arasan/src -I$PWD/arasan/src/nnue" \
   "" cxx tester.cpp bench.cpp protocol.cpp input.cpp globals.cpp board.cpp boardio.cpp material.cpp chess.cpp attacks.cpp \
   bitutil.cpp chessio.cpp epdrec.cpp bhash.cpp scoring.cpp see.cpp movearr.cpp notation.cpp options.cpp bitprobe.cpp \
   bookread.cpp bookwrit.cpp search.cpp searchc.cpp learn.cpp movegen.cpp hash.cpp calctime.cpp eco.cpp legal.cpp stats.cpp \

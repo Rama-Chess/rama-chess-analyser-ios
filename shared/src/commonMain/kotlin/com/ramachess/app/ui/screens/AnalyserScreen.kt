@@ -229,8 +229,6 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
     val engineStoreVer by EngineStore.version.collectAsState()
     val mainRuns = remember(engineChoiceId, engineStoreVer) { AnalyseEngines.runs(context, engineChoiceId) }
     val realEngineName = remember(mainRuns, engineChoiceId) { EngineStore.spec(mainRuns)?.name ?: engineChoiceId }
-    // iOS (dec05): the shared engine must run the engine on top (it always ran Stockfish 19 before).
-    LaunchedEffect(engineChoiceId, engineStoreVer) { StockfishEngine.selectMain(context, engineChoiceId) }
     val otherEngine = mainRuns != "sf19" && mainRuns != "sf19lite"
     // The engine is a shared singleton: when the user LEAVES the analyser, the continuous deep
     // search must stop — otherwise it keeps running (at heavy user settings) and every bot move
@@ -3057,10 +3055,8 @@ internal fun ExtraEnginePanel(
     onMakeMain: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
-    // iOS (dec05): one engine computes at a time inside the app. A second panel used to drive the SAME engine with
-    // other settings (2 threads, its own Hash, its own lines), so the two panels restarted each other's search all
-    // the time: the phone got hot and nothing went deep. There a second panel waits; ▶ makes it the main engine.
-    val single = com.ramachess.platform.platformLinksEngines
+    // owner dec05: every panel runs its own engine at the same time (iOS too - each engine has its own input/output)
+    val single = false
     @Suppress("NAME_SHADOWING") val running = running && !single
     val eng = remember(id) { StockfishEngine.forEngine(ctx, id) }
     var lineCount by remember(id) { mutableIntStateOf(1) }

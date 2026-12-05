@@ -33,6 +33,7 @@ for c in certs:
     a = c.get("attributes", {})
     ctype = a.get("certificateType") or ""
     label = f'{a.get("name") or ""} {a.get("displayName") or ""}'
+    print(f"  {ctype:24} {label.strip()}")   # names only (no keys): shows what kind of certificates fill the slots
     if "DEVELOPMENT" in ctype and "DISTRIBUTION" not in ctype and "Created via API" in label:
         try:
             call("DELETE", f"https://api.appstoreconnect.apple.com/v1/certificates/{c['id']}")

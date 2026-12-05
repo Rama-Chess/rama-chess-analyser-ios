@@ -170,7 +170,9 @@ private fun clearAnnotationsDeep(node: MoveNode, recurse: Boolean = true) {
  * same [tree] object, so the grades it puts on the moves land in the Analyser that shows it.
  */
 internal object AnalyserReview {
-    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
+    // dec05: an uncaught exception ends the whole app on iOS - log it instead
+    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate +
+        kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.e("AnalyserReview", "review job failed", e) })
     var running by mutableStateOf(false)
     var progress by mutableFloatStateOf(0f)
     var cancel by mutableStateOf(false)

@@ -231,7 +231,8 @@ object EngineStore {
     }.getOrDefault(true)
     @Volatile var appContext: Context? = null
 
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    // dec05: an uncaught exception ends the whole app on iOS - log it instead
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob() + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.e("EngineStore", "download job failed", e) })
     // ramachess.com sits behind Cloudflare, which can 403 OkHttp's own "okhttp/4.x" User-Agent (the same
     // reason TrainingApi / ContentStore send a browser UA). Owner nov06: "some engines, Igel too, failed to download".
     private const val UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"

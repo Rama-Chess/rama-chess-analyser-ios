@@ -120,6 +120,30 @@ class StockfishEngine private constructor(private val context: Context, private 
             }
         }
 
+        /** iOS memory warning (dec05): the engine's Hash drops to 64 MB at once (it is inside the app: jetsam kills all). */
+        fun onMemoryWarning() {
+            val e = INSTANCE ?: return
+            if (e.appliedHashMb > 64) { Log.w(TAG, "memory warning: Hash ${e.appliedHashMb} -> 64 MB"); e.setHashMb(64) }
+        }
+
+        /**
+         * A position an engine can search without crashing (dec05: on iPhone the engine is inside the app - an
+         * engine that crashes on a broken FEN from a PGN takes the whole app down). One king each, no pawn on the
+         * first or last rank, the side that is not to move not in check.
+         */
+        fun searchable(fen: String): Boolean = runCatching {
+            val f = fen.trim().split(Regex("\\s+"))
+            val rows = f[0].split('/')
+            if (rows.size != 8 || f.size < 2 || (f[1] != "w" && f[1] != "b")) return@runCatching false
+            for (r in rows) { var n = 0; for (c in r) n += if (c.isDigit()) c.digitToInt() else 1; if (n != 8) return@runCatching false }
+            val board = f[0]
+            if (board.count { it == 'K' } != 1 || board.count { it == 'k' } != 1) return@runCatching false
+            if (rows[0].any { it == 'P' || it == 'p' } || rows[7].any { it == 'P' || it == 'p' }) return@runCatching false
+            val g = ChessGame().apply { loadFen(fen) }
+            val notToMove = if (g.turn == PieceColor.WHITE) PieceColor.BLACK else PieceColor.WHITE
+            !g.isInCheck(notToMove)
+        }.getOrDefault(false)
+
         /** Ends one extra engine's process (its panel was removed). */
         fun releaseEngine(id: String) = synchronized(this) {
             OTHERS.remove(id)?.quit()
@@ -747,7 +771,7 @@ class StockfishEngine private constructor(private val context: Context, private 
         // A finished position (checkmate / stalemate) is never sent: some engines answer it with
         // something that is not a bestmove and the request would wait for ever (oct22).
         val over = runCatching { ChessGame().apply { loadFen(fen) }.let { it.isCheckmate() || it.isStalemate() } }.getOrDefault(false)
-        if (over) { desired = null; _lines.value = emptyList(); return }
+        if (over || !searchable(fen)) { desired = null; _lines.value = emptyList(); return }
         // No readiness guard: record the request even while INITIALIZING/FAILED — the loop waits
         // for READY and revives a dead engine, so the analyser self-heals instead of going silent.
         desired = AnalysisReq(fen, depth.coerceIn(8, INFINITE_DEPTH), multipv.coerceIn(1, 5), threads.coerceIn(1, maxSafeThreads()))

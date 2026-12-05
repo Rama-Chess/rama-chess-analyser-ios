@@ -11,6 +11,7 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.request.prepareRequest
 import io.ktor.utils.io.readUTF8Line
+import io.ktor.utils.io.readAvailable
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpHeaders
@@ -128,6 +129,47 @@ object NetCore {
                 }
             }
             return status
+        } catch (e: HttpRequestTimeoutException) {
+            throw SocketTimeoutException(e.message ?: "timeout")
+        } catch (e: IOException) {
+            throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val n = e::class.simpleName.orEmpty()
+            if ("Timeout" in n) throw SocketTimeoutException(e.message ?: "timeout")
+            throw IOException(e.message ?: n.ifEmpty { "network error" })
+        }
+    }
+
+    /**
+     * owner dec05 "download shows 0% for long": [send] reads the WHOLE answer into memory first (an engine brain is
+     * 20-150 MB), so the progress stayed at 0 % until the end and a slow line timed out with nothing saved. This GET
+     * hands the body over piece by piece: [onHead] gets the status + headers (false = do not read the body),
+     * [onBytes] every piece as it arrives (false = stop). Only the socket idle time is limited, not the whole call.
+     */
+    fun downloadBlocking(
+        url: String,
+        headers: List<Pair<String, String>>,
+        idleMs: Long,
+        onHead: (Int, (String) -> String?) -> Boolean,
+        onBytes: (ByteArray, Int) -> Boolean,
+    ): Unit = runBlocking {
+        try {
+            client(Key(20_000, idleMs, true)).prepareRequest(url) {
+                this.method = HttpMethod.Get
+                headers { for ((n, v) in headers) append(n, v) }
+                timeout { connectTimeoutMillis = 20_000; socketTimeoutMillis = idleMs; requestTimeoutMillis = HttpTimeoutConfigInfinite }
+            }.execute { resp ->
+                if (!onHead(resp.status.value) { resp.headers[it] }) return@execute
+                val ch = resp.bodyAsChannel()
+                val buf = ByteArray(1 shl 16)
+                while (true) {
+                    val n = ch.readAvailable(buf, 0, buf.size)
+                    if (n < 0) break
+                    if (n > 0 && !onBytes(buf, n)) break
+                }
+            }
         } catch (e: HttpRequestTimeoutException) {
             throw SocketTimeoutException(e.message ?: "timeout")
         } catch (e: IOException) {

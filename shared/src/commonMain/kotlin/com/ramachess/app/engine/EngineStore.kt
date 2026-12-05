@@ -379,41 +379,56 @@ object EngineStore {
 
     private fun fetchOnce(id: String, p: Part, tmp: File, before: Long, total: Float): String? {
         var have = if (tmp.exists()) tmp.length() else 0L
-        val rq = Request.Builder().url(p.url)
-        if (have in 1 until p.bytes) rq.header("Range", "bytes=$have-")
-        http.newCall(rq.build()).execute().use { r ->
-            if (r.code == 416) { tmp.delete(); return "The download did not match (416), starting again." }
-            if (!r.isSuccessful) return "Server answered ${r.code}" + if (r.code == 403) " (blocked)." else "."
-            if (r.header("Content-Type").orEmpty().startsWith("text/html")) return "Server answered ${r.code} with a web page, not the file."
-            val resume = have > 0 && r.code == 206 && r.header("Content-Range").orEmpty().startsWith("bytes $have-")
-            if (!resume) have = 0L
-            val md = MessageDigest.getInstance("SHA-256")
-            val buf = ByteArray(1 shl 16)
-            if (resume) tmp.inputStream().use { inp ->              // hash the bytes we already have
-                var left = have
-                while (left > 0) { val n = inp.read(buf, 0, minOf(buf.size.toLong(), left).toInt()); if (n < 0) break; md.update(buf, 0, n); left -= n }
-            }
-            val body = r.body ?: return "Empty answer from the server."
-            var got = have
-            var lastShown = 0f
-            body.byteStream().use { input ->
-                jcompat.io.FileOutputStream(tmp, resume).use { out ->
-                    while (true) {
-                        val n = input.read(buf); if (n < 0) break
-                        if (got + n > p.bytes) { tmp.delete(); return "The file on the server has the wrong size." }
-                        out.write(buf, 0, n); md.update(buf, 0, n); got += n
-                        val pr = ((before + got) / total).coerceIn(0f, 0.99f)
-                        if (pr - lastShown >= 0.01f) { lastShown = pr; set(id, pr) }
+        val hs = mutableListOf("User-Agent" to UA, "Accept" to "*/*", "Accept-Encoding" to "identity")   // raw bytes: size, Range and sha stay exact
+        if (have in 1 until p.bytes) hs += "Range" to "bytes=$have-"
+        val md = MessageDigest.getInstance("SHA-256")
+        var refused: String? = null
+        var wrongSize = false
+        var out: jcompat.io.FileOutputStream? = null
+        var got = 0L
+        var lastShown = -1f
+        try {
+            // owner dec05: streamed to the .part file as it arrives (the progress moves, a cut line keeps what came)
+            com.ramachess.platform.NetCore.downloadBlocking(p.url, hs, 60_000, onHead = { code, h ->
+                when {
+                    code == 416 -> { tmp.delete(); refused = "The download did not match (416), starting again."; false }
+                    code !in 200..299 -> { refused = "Server answered $code" + if (code == 403) " (blocked)." else "."; false }
+                    h("Content-Type").orEmpty().startsWith("text/html") -> { refused = "Server answered $code with a web page, not the file."; false }
+                    else -> {
+                        val resume = have > 0 && code == 206 && h("Content-Range").orEmpty().startsWith("bytes $have-")
+                        if (!resume) have = 0L
+                        if (resume) tmp.inputStream().use { inp ->              // hash the bytes we already have
+                            val b = ByteArray(1 shl 16)
+                            var left = have
+                            while (left > 0) { val n = inp.read(b, 0, minOf(b.size.toLong(), left).toInt()); if (n < 0) break; md.update(b, 0, n); left -= n }
+                        }
+                        got = have
+                        out = jcompat.io.FileOutputStream(tmp, resume)
+                        set(id, ((before + got) / total).coerceIn(0f, 0.99f))
+                        true
                     }
                 }
-            }
-            if (got != p.bytes) return "The connection was lost."      // .part stays: the next try resumes
-            val hex = md.digest().joinToString("") { "%02x".format(it) }
-            if (p.sha != null && !hex.startsWith(p.sha)) { tmp.delete(); return "The file check (sha256) failed." }
-            p.file.delete()
-            if (!tmp.renameTo(p.file)) return "Could not save the file on the phone."
-            return null
+            }, onBytes = { b, n ->
+                if (got + n > p.bytes) { wrongSize = true; false }
+                else {
+                    out!!.write(b, 0, n); md.update(b, 0, n); got += n
+                    val pr = ((before + got) / total).coerceIn(0f, 0.99f)
+                    if (pr - lastShown >= 0.01f) { lastShown = pr; set(id, pr) }
+                    true
+                }
+            })
+        } finally {
+            try { out?.close() } catch (_: Throwable) {}
         }
+        refused?.let { return it }
+        if (out == null) return "Empty answer from the server."
+        if (wrongSize) { tmp.delete(); return "The file on the server has the wrong size." }
+        if (got != p.bytes) return "The connection was lost."      // .part stays: the next try resumes
+        val hex = md.digest().joinToString("") { "%02x".format(it) }
+        if (p.sha != null && !hex.startsWith(p.sha)) { tmp.delete(); return "The file check (sha256) failed." }
+        p.file.delete()
+        if (!tmp.renameTo(p.file)) return "Could not save the file on the phone."
+        return null
     }
 
     private fun set(id: String, p: Float) { _progress.update { it + (id to p) } }

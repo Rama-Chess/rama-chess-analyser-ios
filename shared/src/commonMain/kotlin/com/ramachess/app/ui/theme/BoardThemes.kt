@@ -86,20 +86,15 @@ object BoardThemes {
 data class PieceSet(val id: String, val label: String, val ext: String)
 
 object PieceSets {
+    // nov14 audit #21: only commercial-safe sets ship (licence check: .webwork/credits-nov13/piece-sets-licences.md).
+    // The 8 non-commercial lichess sets (alpha, california, cardinal, fresca, gioco, maestro, staunty, tatiana) were
+    // removed here AND their folders deleted from composeResources/files/pieces (iPhone + desktop are paid apps).
+    // A saved choice of one of them is moved to Merida in AppSettings.init / VideoOptions.load.
     val all = listOf(
         PieceSet("wikipedia", "Wikipedia", "png"),
         PieceSet("cburnett", "CBurnett", "svg"),
         PieceSet("merida", "Merida", "svg"),
-        PieceSet("alpha", "Alpha", "svg"),
         PieceSet("pirouetti", "Pirouetti", "svg"),
-        PieceSet("staunty", "Staunty", "svg"),
-        // Additional open-licensed sets (lichess piece sets).
-        PieceSet("maestro", "Maestro", "svg"),
-        PieceSet("california", "California", "svg"),
-        PieceSet("cardinal", "Cardinal", "svg"),
-        PieceSet("fresca", "Fresca", "svg"),
-        PieceSet("gioco", "Gioco", "svg"),
-        PieceSet("tatiana", "Tatiana", "svg"),
         // Rama Chess own 2D set (nov03, waiting for the owner's OK - NOT the default): Merida shapes
         // (GPL, Armando Hernandez Marroquin) with shine gradients, heavier outline, gold K/Q collar.
         // Built by tools/pieces-rama/build.py; licence note in assets/pieces/rama/LICENSE.txt.
@@ -110,9 +105,40 @@ object PieceSets {
         PieceSet("rama-modern", "Rama Modern", "svg"),
         PieceSet("rama-royal", "Rama Royal", "svg"),
         PieceSet("rama-bold", "Rama Bold", "svg"),
+        // owner nov14: "Use all Free Copyright free, more than 8" - commercial-use sets (MIT / Apache / CC BY / CC0),
+        // credited in the menu > Credits & Licences (EngineCreditsScreen, owner dec05). LICENSE.txt in each folder.
+        PieceSet("chessnut", "Chessnut", "svg"),
+        PieceSet("fantasy", "Fantasy", "svg"),
+        PieceSet("spatial", "Spatial", "svg"),
+        PieceSet("celtic", "Celtic", "svg"),
+        PieceSet("rhosgfx", "RhosGFX", "svg"),
+        PieceSet("kiwen-suwi", "Kiwen-suwi", "svg"),
+        PieceSet("totoy", "Totoy", "svg"),
+        PieceSet("papercut", "Papercut", "svg"),
     )
 
-    fun byId(id: String): PieceSet = all.firstOrNull { it.id == id } ?: all[0]
+    /** 2D credits (owner nov14): who made each 2D set and its licence - shown in About. */
+    data class Credit(val set: String, val author: String, val license: String, val url: String)
+    val credits = listOf(
+        Credit("Wikipedia, CBurnett", "Colin M.L. Burnett", "GPL-2.0+ / BSD / GFDL", "https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces"),
+        Credit("Merida", "Armando Hernandez Marroquin", "GPL-2.0+", "https://github.com/lichess-org/lila"),
+        Credit("Pirouetti", "pirouetti (lichess.org)", "AGPL-3.0+", "https://github.com/lichess-org/lila"),
+        Credit("Rama (shapes from Merida)", "Rama Chess, Armando Hernandez Marroquin", "GPL-2.0+", "https://ramachess.com/credits/"),
+        Credit("Rama Classic, Modern, Royal, Bold", "Rama Chess (original)", "Rama Chess", "https://ramachess.com/credits/"),
+        Credit("Chessnut", "Alexis Luengas", "Apache-2.0", "https://github.com/LexLuengas/chessnut-pieces"),
+        Credit("Fantasy, Spatial, Celtic", "Maurizio Monge", "MIT", "https://github.com/maurimo/chess-art"),
+        Credit("RhosGFX", "RhosGFX", "CC0 1.0", "https://rhosgfx.itch.io/"),
+        Credit("Kiwen-suwi", "neverRare", "CC BY 4.0", "https://github.com/neverRare"),
+        Credit("Totoy", "Kosal Sen", "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"),
+        Credit("Papercut", "Nikolay Anzarov", "CC BY 4.0", "https://nikoichu.itch.io/"),
+    )
+
+    /** The app's default set. */
+    const val DEFAULT_ID = "merida"
+
+    // a removed set (owner dec05: the non-commercial lichess sets left this paid app, as in Rama Chess) -> Merida
+    fun byId(id: String): PieceSet = all.firstOrNull { it.id == id } ?: all.firstOrNull { it.id == DEFAULT_ID } ?: all[0]
+
 
     /** Asset URI for a piece, e.g. ("wikipedia","wK") -> file:///android_asset/pieces/wikipedia/wK.png */
     fun assetUri(setId: String, pieceCode: String): String {

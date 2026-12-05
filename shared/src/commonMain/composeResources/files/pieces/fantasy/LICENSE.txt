@@ -1,0 +1,2 @@
+Fantasy by Maurizio Monge - MIT License - https://github.com/maurimo/chess-art
+Used unchanged in Rama Chess (via the lichess piece collection).

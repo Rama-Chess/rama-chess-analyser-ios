@@ -1,0 +1,2 @@
+Chessnut by Alexis Luengas - Apache License 2.0 - https://github.com/LexLuengas/chessnut-pieces
+Used unchanged in Rama Chess (via the lichess piece collection).

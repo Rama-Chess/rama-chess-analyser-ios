@@ -142,6 +142,7 @@ object AppSettings {
         PrefsFiles.start(context.applicationContext, p, listOf(KEY_ANALYSIS, KEY_LIB, KEY_REVIEW_HIST, KEY_PRAC_PGN), KEY_BOTCHAT)
         boardThemeId = p.getString(KEY_BOARD, "brown") ?: "brown"
         pieceSetId = p.getString(KEY_PIECE, "merida") ?: "merida"
+        pieceSetId = com.ramachess.app.ui.theme.PieceSets.byId(pieceSetId).id   // a removed set (dec05) -> Merida
         soundEnabled = p.getBoolean(KEY_SOUND, true)
         botVoiceEnabled = p.getBoolean(KEY_BOTVOICE, true)
         botEvalBar = p.getBoolean("botEvalBar", true)

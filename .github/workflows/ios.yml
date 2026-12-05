@@ -124,6 +124,12 @@ jobs:
           brew install xcodegen
           chmod +x gradlew
           cd iosApp && xcodegen generate
+      - name: Free the certificate slots old CI builds used (development certs "Created via API" only)
+        if: steps.key.outputs.ok == 'yes'
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography || python3 -m pip install --quiet pyjwt cryptography
+          python3 .github/scripts/revoke-ci-dev-certs.py
+
       - name: Archive (signed by Apple cloud signing) and upload to TestFlight
         if: steps.key.outputs.ok == 'yes'
         working-directory: iosApp
@@ -148,3 +154,8 @@ jobs:
           xcodebuild -exportArchive -archivePath build/ChessAnalyser.xcarchive -exportOptionsPlist export.plist \
             -exportPath build/export $AUTH
           echo "uploaded build $GITHUB_RUN_NUMBER to App Store Connect (TestFlight)"
+
+      - name: Clean up this build's development certificate (so the limit is never reached again)
+        if: always() && steps.key.outputs.ok == 'yes'
+        continue-on-error: true
+        run: python3 .github/scripts/revoke-ci-dev-certs.py

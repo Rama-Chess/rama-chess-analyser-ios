@@ -24,7 +24,7 @@ CXX="$(xcrun --sdk "$SDK" -f clang++)"
 CC="$(xcrun --sdk "$SDK" -f clang)"
 # Every engine: -O3, its exit() turned into "end the engine thread" (rc_engine_prefix.h).
 BASE="-target $TARGET -isysroot $SYSROOT -std=c++17 -O3 -DNDEBUG -w -include $PWD/rc_engine_prefix.h -I$PWD"
-CBASE="-target $TARGET -isysroot $SYSROOT -std=gnu11 -O3 -DNDEBUG -w -include $PWD/rc_engine_prefix.h -I$PWD"
+CBASE="-target $TARGET -isysroot $SYSROOT -std=gnu11 -O3 -DNDEBUG -w -fno-common -include $PWD/rc_engine_prefix.h -I$PWD"
 export RC_CXX_BIN="$CXX" RC_CC_BIN="$CC" RC_BASE="$BASE" RC_CBASE="$CBASE"
 
 # One source file -> one object, in the right language. Used by xargs below.
@@ -67,6 +67,10 @@ build_engine() {
   $CXX $BASE -fno-builtin "-DRC_ENGINE_NAME=\"$name\"" -c rc_engine_io.cpp -o "$work/zz_rc_engine_io.o"
   # -r: one relocatable object; only the entry stays global, the rest is made local (no clashes)
   xcrun --sdk "$SDK" ld -r -arch arm64 -exported_symbol "_$sym" "$work"/*.o -o "$obj"
+  # owner dec05, engines side by side: a "common" symbol (C global without initializer) is NOT made local by
+  # ld -r and two engines would share it (Ethereal + Weiss both have BishopTable -> crash when run together).
+  if nm -m "$obj" | grep -q "(common)"; then echo "$name: common symbols left:"; nm -m "$obj" | grep "(common)" | head; exit 1; fi
+  nm -m "$obj" | grep -E "BishopTable|RookTable" | head -4 || true   # dec05 check: must say "non-external"
   echo "$name: $(du -k "$obj" | cut -f1) KB"
 }
 

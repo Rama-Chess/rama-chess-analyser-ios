@@ -104,6 +104,24 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "  (RC_SFLITE_NET not set: skipped)\n");
     }
 
+    std::fprintf(stderr, "4b. several C engines START at the same moment (Ethereal + Weiss share table names: dec05 crash)\n");
+    {
+        const char *names[] = {"ethereal", "weiss", "berserk", "xiphos"};
+        long ss[4];
+        for (int k = 0; k < 4; ++k) {   // all four restarted from nothing at once: no quit first, a fresh launch each
+            ss[k] = rc_engine_start(names[k]);
+            if (ss[k] <= 0) { std::fprintf(stderr, "FAIL: start %s\n", names[k]); return 1; }
+            send(ss[k], "uci");
+        }
+        for (int k = 0; k < 4; ++k) if (!waitFor(ss[k], "uciok")) { std::fprintf(stderr, "FAIL: %s uciok\n", names[k]); return 1; }
+        const char *bnet = std::getenv("RC_NET_BERSERK");
+        if (bnet && *bnet) send(ss[2], std::string("setoption name EvalFile value ") + bnet);
+        for (int k = 0; k < 4; ++k) { send(ss[k], "isready"); }
+        for (int k = 0; k < 4; ++k) if (!waitFor(ss[k], "readyok")) { std::fprintf(stderr, "FAIL: %s readyok\n", names[k]); return 1; }
+        for (int k = 0; k < 4; ++k) { send(ss[k], "position startpos moves e2e4"); send(ss[k], "go depth 12"); }
+        for (int k = 0; k < 4; ++k) if (!waitFor(ss[k], "bestmove")) { std::fprintf(stderr, "FAIL: %s bestmove together\n", names[k]); return 1; }
+    }
+
     std::fprintf(stderr, "5. the other engines (net from RC_NET_<ENGINE>), then back to Stockfish\n");
     // name, net option, second net option ("" = none). Net paths: RC_NET_<NAME> (and RC_NET2_<NAME>);
     // RC_NET_<NAME>=- : the engine has no net (hand-made evaluation)

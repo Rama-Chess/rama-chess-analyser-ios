@@ -3064,10 +3064,19 @@ internal fun ExtraEnginePanel(
     val analyzed by eng.analyzedFen.collectAsState()
     val d by eng.depth.collectAsState()
     val status by eng.status.collectAsState()
-    LaunchedEffect(eng, PlanCaps.engine.hashMb) { if (!single) eng.capHashMb(PlanCaps.engine.hashMb) }   // the plan's Memory cap holds for every engine on the page
-    LaunchedEffect(fen, running, lineCount, depth, status) {
+    // owner dec05 "app crashed after loading many engines": every engine lives inside the app, so ALL of them share one
+    // memory budget (a quarter of the RAM, at most 2 GB): the other engines get half of it between them, and fewer
+    // threads when there are many (each one its own hash used to be up to 512 MB - 8 engines = iOS kills the app).
+    val engineCount = AnalyseEngines.ids.size.coerceAtLeast(2)
+    val shareMb = remember(engineCount) {
+        val budget = com.ramachess.platform.platformMaxHashMb() / 2
+        (budget / (engineCount - 1)).coerceIn(16, 512).takeHighestOneBit()
+    }
+    val extraThreads = if (engineCount > 3) 1 else 2
+    LaunchedEffect(eng, PlanCaps.engine.hashMb, shareMb) { if (!single) eng.capHashMb(minOf(PlanCaps.engine.hashMb, shareMb)) }   // the plan's Memory cap and the shared budget
+    LaunchedEffect(fen, running, lineCount, depth, status, extraThreads) {
         if (single) return@LaunchedEffect   // the shared engine belongs to the top panel
-        if (running) eng.analyze(fen, if (depth >= UNLIMITED_DEPTH) StockfishEngine.INFINITE_DEPTH else depth, lineCount, 2)
+        if (running) eng.analyze(fen, if (depth >= UNLIMITED_DEPTH) StockfishEngine.INFINITE_DEPTH else depth, lineCount, extraThreads)
         else eng.stopAnalysis()
     }
     val mpvOk by eng.multiPv.collectAsState()

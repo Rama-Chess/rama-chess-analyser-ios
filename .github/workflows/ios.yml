@@ -75,7 +75,7 @@ jobs:
           # owner dec05: several engines analyse AT THE SAME TIME, row 1 included (Pro, 3 engines, all running)
           t 30 xcrun simctl terminate "$UDID" com.ramachess.analyser
           t 30 xcrun simctl ui "$UDID" appearance light
-          t 60 xcrun simctl launch --stdout="$PWD/shots/app-log-3.txt" --stderr="$PWD/shots/app-log-3.txt" "$UDID" com.ramachess.analyser -ciEngines "sf19,ethereal,weiss"
+          t 60 xcrun simctl launch --stdout="$PWD/shots/app-log-3.txt" --stderr="$PWD/shots/app-log-3.txt" "$UDID" com.ramachess.analyser -ciEngines "sf19,ethereal,weiss,laser,xiphos,demolito,rodent,texel"
           sleep 35
           t 60 xcrun simctl io "$UDID" screenshot shots/05-three-engines.png
           sleep 20

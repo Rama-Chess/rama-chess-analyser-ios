@@ -7,6 +7,9 @@
 package com.ramachess.platform
 
 import kotlin.concurrent.Volatile
+import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSProcessInfoThermalState
+import platform.Foundation.thermalState
 
 /** What the Swift side implements (rc_engine.h). A session = one start(); an old session's reads get null. */
 interface IosEngine {
@@ -72,10 +75,11 @@ private val BUNDLED_NET = mapOf("libsflite.so" to "nn-61e7af4bb97d")
 
 actual val platformLinksEngines: Boolean = true
 
-actual fun platformThermalState(): Int = when (platform.Foundation.NSProcessInfo.processInfo.thermalState) {
-    platform.Foundation.NSProcessInfoThermalState.NSProcessInfoThermalStateFair -> 1
-    platform.Foundation.NSProcessInfoThermalState.NSProcessInfoThermalStateSerious -> 2
-    platform.Foundation.NSProcessInfoThermalState.NSProcessInfoThermalStateCritical -> 3
+// thermalState is a category property on NSProcessInfo: Kotlin/Native needs the extension imported (above)
+actual fun platformThermalState(): Int = when (NSProcessInfo.processInfo.thermalState) {
+    NSProcessInfoThermalState.NSProcessInfoThermalStateFair -> 1
+    NSProcessInfoThermalState.NSProcessInfoThermalStateSerious -> 2
+    NSProcessInfoThermalState.NSProcessInfoThermalStateCritical -> 3
     else -> 0
 }
 

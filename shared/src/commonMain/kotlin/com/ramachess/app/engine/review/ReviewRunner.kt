@@ -138,6 +138,11 @@ object ReviewRunner {
             val inDb = OpeningBook.loaded && OpeningBook.isBook(fens[i])
             book.add(inDb || (!OpeningBook.loaded && MoveClassifier.isBookSan(sans.take(i))))
         }
+        // owner dec05: a move the Opening Explorer lists is Book too (only the opening: up to the first move that is not)
+        for (k in book.indices) {
+            if (book[k]) continue
+            if (com.ramachess.app.engine.ExplorerBook.isListed(fens[k], sans[k])) book[k] = true else break
+        }
         var opening: String? = null
         for (i in fens.indices.reversed()) { OpeningBook.lookup(fens[i])?.name?.let { opening = it }; if (opening != null) break }
         // The analysis runs on the phone with our Stockfish (owner nov03); the server only grants the review

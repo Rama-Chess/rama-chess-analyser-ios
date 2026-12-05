@@ -398,6 +398,16 @@ fun EngineCreditsScreen(navController: NavController) {
                     }
                 }
             }
+            // The sounds (owner dec05: credits for the sounds too; the same files as Rama Chess).
+            item(key = "sounds") {
+                val shape = RoundedCornerShape(14.dp)
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp).clip(shape).background(IosCard).border(1.dp, IosSeparator, shape).padding(12.dp)) {
+                    Text(t("Sounds"), fontWeight = FontWeight.Bold, color = RamaDark, fontSize = 15.sp)
+                    com.ramachess.app.ui.theme.PieceSets.soundCredits.forEach { c ->
+                        Text("${c.set}: ${c.author} · ${c.license}", color = IosLabelSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
             // The 3D chess sets' artists (owner, oct26: credits under About -> open source).
             item(key = "sets3d") {
                 val shape = RoundedCornerShape(14.dp)

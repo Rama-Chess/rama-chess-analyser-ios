@@ -234,3 +234,29 @@ object OpeningBook {
 
     fun continuations(fen: String): List<Continuation> = children[fenShort(fen)] ?: emptyList()
 }
+
+/**
+ * owner dec05: "When opening moves are played and the Opening Explorer shows them, it must show the Book move icon in
+ * move feedback and review." The explorer lists the server's master moves (api/explorer.php?db=masters, its main moves:
+ * the same filter the explorer panel uses), which the app's own book does not always have. A move the explorer lists
+ * for its position is a book move too. StudyApi caches the answers, so the panel and this share one request.
+ */
+object ExplorerBook {
+    /** The explorer panel's filter (AnalyserScreen.mainBookMoves): played 5+ times and 2%+ of the games (or the top move). */
+    fun mainMoves(ex: com.ramachess.app.ui.screens.study.StudyApi.Explorer): List<com.ramachess.app.ui.screens.study.StudyApi.ExMove> {
+        val total = ex.total.coerceAtLeast(1L)
+        return ex.moves.sortedByDescending { it.total }.filterIndexed { i, m -> m.total >= 5 && (i == 0 || m.total * 100 >= total * 2) }
+    }
+
+    private fun plain(s: String) = s.trimEnd('+', '#', '!', '?')
+
+    /** Is [san], played in [parentFen], one of the explorer's moves there? false without internet or after move 25. */
+    suspend fun isListed(parentFen: String, san: String): Boolean {
+        val moveNo = parentFen.split(' ').getOrNull(5)?.toIntOrNull() ?: 1
+        if (san.isEmpty() || moveNo > 25) return false
+        val ex = try {
+            kotlinx.coroutines.withTimeoutOrNull(5000) { com.ramachess.app.ui.screens.study.StudyApi.explorer(parentFen, "masters") }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } ?: return false
+        return mainMoves(ex).any { plain(it.san) == plain(san) }
+    }
+}

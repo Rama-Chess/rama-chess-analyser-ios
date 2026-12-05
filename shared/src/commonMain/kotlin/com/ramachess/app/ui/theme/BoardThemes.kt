@@ -133,6 +133,14 @@ object PieceSets {
         Credit("Papercut", "Nikolay Anzarov", "CC BY 4.0", "https://nikoichu.itch.io/"),
     )
 
+    /** Sound credits (owner nov15: "give credits anyway for sound") - own section in About. */
+    val soundCredits = listOf(
+        Credit("Move, capture, castling, check, promotion, draw, win, game start, confirm, notification, gift",
+            "Rama Chess, made from Kenney recordings (Impact Sounds, Interface Sounds)", "CC0 1.0", "https://kenney.nl/assets"),
+        Credit("Clock low time, lose, wrong move", "Rama Chess (original)", "Rama Chess", "https://ramachess.com/credits/#sounds"),
+        Credit("Thanks", "Kenney Vleugels (kenney.nl) for the free sound recordings", "CC0 1.0", "https://kenney.nl/"),
+    )
+
     /** The app's default set. */
     const val DEFAULT_ID = "merida"
 

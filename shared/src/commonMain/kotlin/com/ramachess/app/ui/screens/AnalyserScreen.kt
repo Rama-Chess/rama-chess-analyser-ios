@@ -518,15 +518,14 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
     val game: ChessGame = remember(cur.id, version) { ChessGame().apply { loadFen(curFen) } }
     val key = fenKey(curFen)
 
-    fun soundForSan(san: String) {
-        when {
-            // Castling deliberately has NO branch here: it falls through to the ordinary move sound
-            // (what lichess does), while "O-O+" still correctly reaches the check sound below.
-            san.contains('#') || san.contains('+') -> SoundManager.check()
-            san.contains('=') -> SoundManager.promotion()
-            san.contains('x') -> SoundManager.capture()
-            san.isNotEmpty() -> SoundManager.move()
-        }
+    // owner dec05 "my check and the opponent's check sound different - check all Rama Chess sounds": the Rama Chess order
+    // (SOUND-RULES.md 2): mate > check > capture > castling > promotion > move. A move the user plays by hand = "mine"
+    // (its check = mycheck); the engine's reply when it plays a side = the opponent's (check; its mate = defeat);
+    // stepping / autoplay / engine-vs-engine = no side (check; mate = victory).
+    fun soundForSan(san: String, mine: Boolean = false, opponent: Boolean = false) {
+        if (san.isEmpty()) return
+        val mate = when { '#' !in san -> 0; opponent && playColor != null -> -1; else -> 2 }
+        SoundManager.forMove(mate, '+' in san, 'x' in san, san.startsWith("O-O") || san.startsWith("0-0"), '=' in san, mine)
     }
 
     // Single continuous analysis of the REAL position. Suggestion arrows use each line's first move
@@ -566,7 +565,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
                 val newQ = MoveClassifier.classifyNew(
                     parent.evalWhite!!, cur.evalWhite!!, cur.color == PieceColor.WHITE,
                     parent.bestUci?.startsWith(uci) == true, parent.secondUci?.startsWith(uci) == true,
-                    sac, OpeningBook.isBook(cur.fen)
+                    sac, OpeningBook.isBook(cur.fen) || com.ramachess.app.engine.ExplorerBook.isListed(parent.fen, cur.san)   // owner dec05: explorer moves = Book
                 )
                 if (cur.quality != newQ) { cur.quality = newQ; bump() }
             }
@@ -604,7 +603,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
                 // Only in the position it was computed for (the user may have stepped back while it thought).
                 if (f != null && t != null && tree.current.fen == fen) {
                     val node = tree.play(f, t, pr)
-                    if (node != null) { if (node.fromSq != null && node.toSq != null) animMove = node.fromSq!! to node.toSq!!; sync(); animTrigger++; soundForSan(node.san); persist() }
+                    if (node != null) { if (node.fromSq != null && node.toSq != null) animMove = node.fromSq!! to node.toSq!!; sync(); animTrigger++; soundForSan(node.san, opponent = true); persist() }
                 }
             }
             thinking = false
@@ -621,7 +620,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
             if (node.fromSq != null && node.toSq != null) animMove = node.fromSq!! to node.toSq!!
             sync(); animTrigger++
             selectedSquare = null; legalMoves = emptyList()
-            soundForSan(node.san); persist()
+            soundForSan(node.san, mine = true); persist()
             engineReplyIfNeeded()
         }
     }
@@ -1538,7 +1537,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
     if (showResign) RamaConfirmDialog(
         title = t("Resign this game?"), message = t("The result is recorded as a loss for you and the engine stops playing."),
         confirmLabel = t("Resign"), cancelLabel = t("Keep playing"), destructive = true, onDismiss = { showResign = false },
-        onConfirm = { showResign = false; tree.headers["Result"] = if (playColor == PieceColor.WHITE) "0-1" else "1-0"; playColor = null; SoundManager.confirmation(); bump(); persist() },
+        onConfirm = { showResign = false; tree.headers["Result"] = if (playColor == PieceColor.WHITE) "0-1" else "1-0"; playColor = null; SoundManager.defeat(); bump(); persist() },
     )
 
     // Local function (compiles to a separate method — keeps the giant AnalyserScreen composable
@@ -2283,7 +2282,7 @@ private fun pvToSan(fen: String, uci: List<String>, max: Int): String {
 private fun mainBookMoves(ex: com.ramachess.app.ui.screens.study.StudyApi.Explorer, named: List<OpeningBook.Continuation>): List<OpeningBook.Continuation> {
     val total = ex.total.coerceAtLeast(1L)
     fun plain(s: String) = s.trimEnd('+', '#', '!', '?')
-    return ex.moves.sortedByDescending { it.total }.filterIndexed { i, m -> m.total >= 5 && (i == 0 || m.total * 100 >= total * 2) }.map { m ->
+    return com.ramachess.app.engine.ExplorerBook.mainMoves(ex).map { m ->
         OpeningBook.Continuation(m.uci, m.san, named.firstOrNull { plain(it.san) == plain(m.san) }?.leadsTo, m.total, ((m.total * 100 + total / 2) / total).toInt())
     }
 }

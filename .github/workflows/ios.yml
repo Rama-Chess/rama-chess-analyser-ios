@@ -81,6 +81,22 @@ jobs:
           sleep 20
           t 60 xcrun simctl io "$UDID" screenshot shots/06-three-engines-later.png
           echo "--- app log 3 (engines)"; grep -E "Engine READY|Engine:|engine ended|CI|rc_engine" shots/app-log-3.txt | tail -40 || true
+          echo "--- crash reports"
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/RamaAnalyser*.ips 2>/dev/null | head -2); do
+            cp "$f" shots/ || true
+            python3 - "$f" <<'PY' || head -c 6000 "$f"
+          import json, sys
+          raw = open(sys.argv[1]).read()
+          body = json.loads(raw[raw.index(chr(10)) + 1:])
+          print("exception:", body.get("exception"), "termination:", body.get("termination", {}).get("indicator"))
+          imgs = body.get("usedImages", [])
+          for t in body.get("threads", []):
+              if not t.get("triggered"): continue
+              for fr in t.get("frames", [])[:30]:
+                  img = imgs[fr.get("imageIndex", 0)].get("name", "?") if imgs else "?"
+                  print("  ", img, fr.get("symbol", hex(fr.get("imageOffset", 0))), "+", fr.get("symbolLocation", ""))
+          PY
+          done
           echo "--- app log 1"; tail -60 shots/app-log-1.txt || true
           echo "--- app log 2"; tail -30 shots/app-log-2.txt || true
           ls -la shots

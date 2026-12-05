@@ -14,6 +14,8 @@ object Subscription {
     const val PRICE_TEXT = "₹199 / month"
 
     var active by mutableStateOf(false)
+    /** CI simulator check only (MainViewController.ciEngines): Pro stays on there whatever the store says. */
+    var ciPro = false
     /** Set by the platform once the store has answered (the button shows the store's own price then). */
     var storePrice by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
@@ -30,6 +32,6 @@ object Subscription {
 
     /** Called by the platform with the store's answer. */
     fun update(isActive: Boolean, price: String? = null, error: String? = null) {
-        active = isActive; if (price != null) storePrice = price; lastError = error; busy = false
+        active = isActive || ciPro; if (price != null) storePrice = price; lastError = error; busy = false
     }
 }

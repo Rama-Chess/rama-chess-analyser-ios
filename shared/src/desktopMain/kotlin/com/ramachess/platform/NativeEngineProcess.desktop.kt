@@ -66,5 +66,7 @@ actual fun startNativeEngine(path: String, workingDir: String): NativeEngineProc
 actual fun platformOnlyEngine(): OnlyEngine? = null
 
 actual val platformLinksEngines: Boolean = false
+
+actual fun platformThermalState(): Int = 0
 actual fun platformInAppEngine(lib: String): String? = null
 actual fun platformBundledNet(lib: String): String? = null

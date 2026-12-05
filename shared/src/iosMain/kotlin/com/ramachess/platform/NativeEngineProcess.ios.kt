@@ -72,6 +72,13 @@ private val BUNDLED_NET = mapOf("libsflite.so" to "nn-61e7af4bb97d")
 
 actual val platformLinksEngines: Boolean = true
 
+actual fun platformThermalState(): Int = when (platform.Foundation.NSProcessInfo.processInfo.thermalState) {
+    platform.Foundation.NSProcessInfoThermalState.NSProcessInfoThermalStateFair -> 1
+    platform.Foundation.NSProcessInfoThermalState.NSProcessInfoThermalStateSerious -> 2
+    platform.Foundation.NSProcessInfoThermalState.NSProcessInfoThermalStateCritical -> 3
+    else -> 0
+}
+
 actual fun platformInAppEngine(lib: String): String? = if (IosEngineBridge.engine != null) IN_APP[lib] else null
 
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)

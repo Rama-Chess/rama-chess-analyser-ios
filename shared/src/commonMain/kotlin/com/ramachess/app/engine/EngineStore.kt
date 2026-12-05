@@ -307,6 +307,8 @@ object EngineStore {
 
     /** Starts (or keeps going) the brain download. [onDone] gets true when it is installed. */
     fun download(ctx: Context, s: EngineSpec, onDone: ((Boolean) -> Unit)? = null) {
+        // owner dec05: free users cannot download any engine but Stockfish 19 (+ Lite); the buttons show the Pro lock, this is the guard
+        if (com.ramachess.app.data.EnginePlan.engineLocked(s.id)) { onDone?.invoke(false); return }
         val todo = parts(ctx, s)
         if (todo.isEmpty()) return
         val now = _progress.value[s.id]

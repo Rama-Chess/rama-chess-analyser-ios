@@ -8,8 +8,8 @@ object PlanCaps {
         val reviewDepth: Int, val reviewLines: Int, val deepReview: Boolean,
     )
 
-    /** Owner dec02: free = Stockfish, 2 threads, 256 MB. */
-    val FREE = Engine(depth = 99, hashMb = 256, threads = 2, arrows = 3, maxMode = false, feedback = true,
+    /** Owner dec02: free = Stockfish, 2 threads, 256 MB. Owner dec05: free = 2 arrow lines (not 3). */
+    val FREE = Engine(depth = 99, hashMb = 256, threads = 2, arrows = 2, maxMode = false, feedback = true,
         reviewDepth = 14, reviewLines = 2, deepReview = false)
     /** Pro: every core and as much hash as the device can hold (the platform lowers it to what the phone allows). */
     val MAX: Engine get() = Engine(depth = 99, hashMb = com.ramachess.platform.platformMaxHashMb(), threads = com.ramachess.platform.platformCpuCount(),
@@ -23,8 +23,8 @@ object PlanCaps {
     data class Values(val enginesAtOnce: Int?, val thinkPerDay: Int?, val premiumEngines: Set<String>,
                       val eveEngines: Set<String>, val legacyEngines: Set<String>)
     const val ALL = "*"
-    // owner dec04: "free version: user can add up to 2 engines" - any engines, 2 at once; Pro = no limit
-    val FREE_VALUES = Values(2, null, setOf(ALL), setOf(ALL), setOf(ALL))
+    // owner dec04: free = 2 engines at once; owner dec05: and only Stockfish 19 + SF19 Lite (Entitlements.FREE_ENGINES)
+    val FREE_VALUES = Values(2, null, emptySet(), emptySet(), emptySet())
     val MAX_VALUES = Values(null, null, setOf(ALL), setOf(ALL), setOf(ALL))
     val PRO_VALUES: Values get() = MAX_VALUES
     val LITE_VALUES: Values get() = FREE_VALUES

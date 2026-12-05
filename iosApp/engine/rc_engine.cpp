@@ -332,6 +332,11 @@ extern "C" int rc_pthread_create(pthread_t *thread, const pthread_attr_t *attr, 
     pthread_attr_t big;
     pthread_attr_init(&big);
     pthread_attr_setstacksize(&big, 8 * 1024 * 1024);
+#ifdef __APPLE__
+    // owner dec05 "engines heat up": search threads run at QoS utility (below the UI), so iOS may place them on the
+    // efficiency cores and slow them when the phone gets warm, instead of every core flat out at full clock.
+    pthread_attr_set_qos_class_np(&big, QOS_CLASS_UTILITY, 0);
+#endif
     int rc = pthread_create(thread, &big, start, arg);
     pthread_attr_destroy(&big);
     return rc;

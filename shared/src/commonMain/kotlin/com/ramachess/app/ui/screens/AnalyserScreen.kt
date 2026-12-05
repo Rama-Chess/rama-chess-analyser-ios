@@ -227,6 +227,8 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
     val engineStoreVer by EngineStore.version.collectAsState()
     val mainRuns = remember(engineChoiceId, engineStoreVer) { AnalyseEngines.runs(context, engineChoiceId) }
     val realEngineName = remember(mainRuns, engineChoiceId) { EngineStore.spec(mainRuns)?.name ?: engineChoiceId }
+    // iOS (dec05): the shared engine must run the engine on top (it always ran Stockfish 19 before).
+    LaunchedEffect(engineChoiceId, engineStoreVer) { StockfishEngine.selectMain(context, engineChoiceId) }
     val otherEngine = mainRuns != "sf19" && mainRuns != "sf19lite"
     // The engine is a shared singleton: when the user LEAVES the analyser, the continuous deep
     // search must stop — otherwise it keeps running (at heavy user settings) and every bot move
@@ -336,7 +338,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
     var upsellPro by remember { mutableStateOf(true) }
     var suggestionArrow by remember { mutableStateOf(true) }
     var strategyMode by remember { mutableStateOf(false) }
-    var strategyLines by remember { mutableIntStateOf(3) }
+    var strategyLines by remember { mutableIntStateOf(minOf(3, PlanCaps.engine.arrows)) }   // owner dec05: free = 2 arrow lines
 
     var selectedSquare by remember { mutableStateOf<Square?>(null) }
     var legalMoves by remember { mutableStateOf<List<Square>>(emptyList()) }
@@ -1135,6 +1137,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
                         ExtraEnginePanel(id, curFen, depth, PlanCaps.engine.arrows, engineColor(k + 1),
                             running = runState[id] ?: true, onRunning = { runState[id] = it },
                             onTapEngine = { menuEngineId = id }, badge = sideBadge(sidePlayers, id, context),
+                            onMakeMain = { reorder(k + 1, 0) },
                             onStopPlaying = { sidePlayers.entries.removeAll { it.value == id } },
                             onBest = { uci -> if (uci == null) extraBest.remove(id) else extraBest[id] = curFen to uci },
                             onMoves = { ucis -> if (ucis.isEmpty()) extraMoves.remove(id) else extraMoves[id] = curFen to ucis },
@@ -3048,16 +3051,24 @@ internal fun ExtraEnginePanel(
     onMoves: (List<String>) -> Unit = {},
     onLines: (List<StockfishEngine.EngineLine>) -> Unit = {},
     thinkOn: Boolean = false, thinkLeft: Int? = null, onThink: (() -> Unit)? = null,
+    /** iOS: make this engine the one on top (only that one runs on iPhone). */
+    onMakeMain: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
+    // iOS (dec05): one engine computes at a time inside the app. A second panel used to drive the SAME engine with
+    // other settings (2 threads, its own Hash, its own lines), so the two panels restarted each other's search all
+    // the time: the phone got hot and nothing went deep. There a second panel waits; ▶ makes it the main engine.
+    val single = com.ramachess.platform.platformLinksEngines
+    @Suppress("NAME_SHADOWING") val running = running && !single
     val eng = remember(id) { StockfishEngine.forEngine(ctx, id) }
     var lineCount by remember(id) { mutableIntStateOf(1) }
     val lines by eng.lines.collectAsState()
     val analyzed by eng.analyzedFen.collectAsState()
     val d by eng.depth.collectAsState()
     val status by eng.status.collectAsState()
-    LaunchedEffect(eng, PlanCaps.engine.hashMb) { eng.capHashMb(PlanCaps.engine.hashMb) }   // the plan's Memory cap holds for every engine on the page
+    LaunchedEffect(eng, PlanCaps.engine.hashMb) { if (!single) eng.capHashMb(PlanCaps.engine.hashMb) }   // the plan's Memory cap holds for every engine on the page
     LaunchedEffect(fen, running, lineCount, depth, status) {
+        if (single) return@LaunchedEffect   // the shared engine belongs to the top panel
         if (running) eng.analyze(fen, if (depth >= UNLIMITED_DEPTH) StockfishEngine.INFINITE_DEPTH else depth, lineCount, 2)
         else eng.stopAnalysis()
     }
@@ -3066,7 +3077,7 @@ internal fun ExtraEnginePanel(
     // evaluating the next candidate moves with a second copy of the SAME engine (owner, oct22).
     val extraLines = rememberEmulatedLines(id, fen, if (running && !mpvOk) lineCount else 1,
         lines.minByOrNull { it.multipv }?.takeIf { analyzed == fen })
-    DisposableEffect(id) { onDispose { eng.stopAnalysis(); onBest(null) } }
+    DisposableEffect(id) { onDispose { if (!single) eng.stopAnalysis(); onBest(null) } }
     // Its best move goes on the board as an arrow in its own colour.
     LaunchedEffect(lines, analyzed, running) {
         onBest(if (running && analyzed == fen) lines.minByOrNull { it.multipv }?.pvUci?.firstOrNull() else null)
@@ -3089,11 +3100,12 @@ internal fun ExtraEnginePanel(
         statusText = when (status) {
             StockfishEngine.Status.INITIALIZING -> t("Starting engine…")
             StockfishEngine.Status.FAILED -> t("Engine unavailable")
-            StockfishEngine.Status.READY -> if (!running) t("Tap ▶ to evaluate") else t("Analysing…")
+            StockfishEngine.Status.READY -> if (single) t("One engine at a time on iPhone · ▶ to use it")
+                else if (!running) t("Tap ▶ to evaluate") else t("Analysing…")
         },
-        onToggle = { if (badge != null) onStopPlaying() else onRunning(!running) },
+        onToggle = { if (badge != null) onStopPlaying() else if (single) onMakeMain() else onRunning(!running) },
         playing = badge != null,
-        onRemove = { eng.stopAnalysis(); onRemove() },
+        onRemove = { if (!single) eng.stopAnalysis(); onRemove() },
         accent = accent, multiPv = true, spec = com.ramachess.app.engine.EngineStore.spec(AnalyseEngines.runs(ctx, id)),
         onTapEngine = onTapEngine, badge = badge,
         thinkOn = thinkOn, thinkLeft = thinkLeft, onThink = onThink,
@@ -3280,6 +3292,9 @@ private fun sideBadge(players: Map<PieceColor, String>, id: String, ctx: android
  */
 @Composable
 private fun rememberEmulatedLines(id: String, fen: String, want: Int, best: StockfishEngine.EngineLine?): List<StockfishEngine.EngineLine> {
+    // iOS (dec05): the helper copies are the shared engine itself there - their one-shot searches interrupted the
+    // main search every time its best move changed (endless restarts = heat). No emulated lines on iPhone.
+    if (com.ramachess.platform.platformLinksEngines) return emptyList()
     val ctx = LocalContext.current
     var out by remember(id) { mutableStateOf(listOf<StockfishEngine.EngineLine>()) }
     val bestMove = best?.pvUci?.firstOrNull()

@@ -74,3 +74,9 @@ expect fun platformInAppEngine(lib: String): String?
 
 /** iOS: a net packed inside the app for the engine whose Android library is [lib] (Lite's small net), or null. */
 expect fun platformBundledNet(lib: String): String?
+
+/**
+ * How hot the phone is (owner dec05: "engines heat up"): 0 nominal, 1 fair, 2 serious, 3 critical
+ * (iOS NSProcessInfo.thermalState). The engine uses fewer threads / a depth cap when it is 2 or more.
+ */
+expect fun platformThermalState(): Int

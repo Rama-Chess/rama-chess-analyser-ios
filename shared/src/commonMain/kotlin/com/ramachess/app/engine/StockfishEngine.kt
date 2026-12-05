@@ -54,14 +54,17 @@ class StockfishEngine private constructor(private val context: Context, private 
          * is reached and then abandoned — the engine sat idle while the user was still looking.
          */
         const val INFINITE_DEPTH = 99
+        /** An unlimited search stops after this long on one position (owner dec05: the phone got hot). */
+        const val INFINITE_REST_MS = 180_000L
 
         @Volatile
         private var INSTANCE: StockfishEngine? = null
 
         /** Returns the shared engine, initializing it on first use. */
-        fun getInstance(context: Context): StockfishEngine =
+        fun getInstance(context: Context, firstChoice: String? = null): StockfishEngine =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: StockfishEngine(context.applicationContext).also {
+                    it.mainChoice = firstChoice   // iOS: start the chosen engine at once (not Stockfish first, then a reload)
                     INSTANCE = it
                     it.initialize()
                 }
@@ -75,7 +78,7 @@ class StockfishEngine private constructor(private val context: Context, private 
          * other engine gets its own process, kept while its panel is open.
          */
         fun forEngine(context: Context, id: String): StockfishEngine {
-            val main = getInstance(context)
+            val main = getInstance(context, if (com.ramachess.platform.platformLinksEngines) id else null)
             if (com.ramachess.platform.platformOnlyEngine() != null || com.ramachess.platform.platformLinksEngines) return main   // iOS: one engine runs at a time inside the app
             if (id == main.activeId.value || id == "sf19" || (id == "sf19lite" && !EngineStore.isInstalled(context, "sf19"))) return main
             val spec = EngineStore.spec(id)
@@ -96,6 +99,25 @@ class StockfishEngine private constructor(private val context: Context, private 
             if (com.ramachess.platform.platformOnlyEngine() != null || com.ramachess.platform.platformLinksEngines) return@synchronized getInstance(context)
             OTHERS[key]?.takeIf { !it.released }
                 ?: StockfishEngine(context.applicationContext, specId).also { it.registryKey = key; it.helperOneThread = true; OTHERS[key] = it; it.initialize() }
+        }
+
+        /**
+         * iOS (dec05): the one shared engine runs the engine at the TOP of the Analyser. Before this every panel
+         * got the shared instance, which always ran Stockfish 19 - a "Berserk" panel showed Stockfish's lines.
+         * Switching reloads the program (its net + hash), so it is only done when the choice really changed.
+         */
+        fun selectMain(context: Context, id: String) {
+            if (!com.ramachess.platform.platformLinksEngines) return
+            val main = getInstance(context)
+            if (main.mainChoice == id) return
+            main.mainChoice = id
+            val want = EngineStore.spec(id)?.takeIf { EngineStore.isInstalled(context, it) }?.id
+                ?: (if (EngineStore.isInstalled(context, "sf19")) "sf19" else "sf19lite")
+            if (main.process != null && want != main.activeId.value) {
+                Log.i(TAG, "main engine ${main.activeId.value} -> $want")
+                main._lines.value = emptyList(); main._analyzedFen.value = null
+                main.reloadBinary()
+            }
         }
 
         /** Ends one extra engine's process (its panel was removed). */
@@ -203,6 +225,33 @@ class StockfishEngine private constructor(private val context: Context, private 
     @Volatile private var searchActive = false
     /** True when the CONTINUOUS analysis reached its target depth (don't restart it — idle). */
     @Volatile private var continuousFinished = false
+    /** iOS: the engine the top panel asked for ([selectMain]); null = Stockfish 19 (or Lite). */
+    @Volatile private var mainChoice: String? = null
+    /** When the loop's current search started (an unlimited search rests after [INFINITE_REST_MS]). */
+    @Volatile private var loopSearchStartedAt = 0L
+    @Volatile private var thermalAt = 0L
+    @Volatile private var thermalLevel = 0
+    private val _hot = MutableStateFlow(false)
+    /** True while the phone is hot and the engine runs slowed down (fewer threads, a depth cap). */
+    val hot: StateFlow<Boolean> = _hot
+
+    /** Owner dec05 "engines heat up": the phone's thermal state, read at most every 3 s. */
+    private fun thermal(): Int {
+        val now = System.currentTimeMillis()
+        if (now - thermalAt > 3000L) {
+            thermalAt = now
+            thermalLevel = runCatching { com.ramachess.platform.platformThermalState() }.getOrDefault(0)
+            _hot.value = thermalLevel >= 2
+        }
+        return thermalLevel
+    }
+
+    /** The request as the phone's heat allows it: serious = 2 threads and depth 30 at most, critical = 1 thread, depth 20. */
+    private fun throttled(r: AnalysisReq): AnalysisReq = when (thermal()) {
+        3 -> r.copy(threads = 1, depth = minOf(r.depth, 20))
+        2 -> r.copy(threads = minOf(r.threads, 2), depth = minOf(r.depth, 30))
+        else -> r
+    }
     @Volatile private var lastOutputAt = System.currentTimeMillis()
     // Written by the request coroutines, read on the reader thread: must be visible across threads.
     @Volatile private var stopAck: CompletableDeferred<Unit>? = null
@@ -370,7 +419,7 @@ class StockfishEngine private constructor(private val context: Context, private 
         // iOS Analyser (dec03): the engines are linked into the app. The chosen one if it can run, else Stockfish 19
         // when its net is downloaded, else Stockfish 19 Lite (its small net is inside the app).
         if (com.ramachess.platform.platformLinksEngines) {
-            val spec = fixedEngineId?.let { EngineStore.spec(it) }?.takeIf { EngineStore.isInstalled(context, it) }
+            val spec = (fixedEngineId ?: mainChoice)?.let { EngineStore.spec(it) }?.takeIf { EngineStore.isInstalled(context, it) }
                 ?: (if (EngineStore.isInstalled(context, "sf19")) EngineStore.spec("sf19") else EngineStore.spec("sf19lite"))
                 ?: throw FileNotFoundException("no engine")
             val name = com.ramachess.platform.platformInAppEngine(spec.lib) ?: throw FileNotFoundException("${spec.lib} is not in this app")
@@ -789,7 +838,7 @@ class StockfishEngine private constructor(private val context: Context, private 
                 if (_status.value != Status.READY) { delay(150); continue }
                 // A Game Review is running its own searches: wait, resume the Analyser's line afterwards.
                 if (holdContinuous) { delay(100); continue }
-                val req = desired
+                val req = desired?.let { throttled(it) }
                 if (req == null) {
                     if (searchActive) requestMutex.withLock { stopSearch() }
                     _analyzedFen.value = null
@@ -832,6 +881,7 @@ class StockfishEngine private constructor(private val context: Context, private 
                         // that never came, then restarted a healthy engine.
                         searchActive = true
                         loopSearch = true
+                        loopSearchStartedAt = System.currentTimeMillis()
                         if (req.depth >= INFINITE_DEPTH) sendCommandSync("go infinite")
                         else sendCommandSync("go depth ${req.depth}")
                     }
@@ -841,7 +891,13 @@ class StockfishEngine private constructor(private val context: Context, private 
                     // goes quiet for many seconds between updates, so the window is a generous 30s —
                     // only true silence (a frozen/dead process) trips it, never a slow-but-working search.
                     val timeout = if (aggressiveSettings) 30000L else 30000L
-                    if (searchActive && System.currentTimeMillis() - lastOutputAt > timeout) {
+                    // Owner dec05 (heat, battery): an unlimited search on the same position rests after a few minutes,
+                    // keeping its lines; a new position, a setting or ▶ starts it again.
+                    if (searchActive && loopSearch && req.depth >= INFINITE_DEPTH &&
+                        System.currentTimeMillis() - loopSearchStartedAt > INFINITE_REST_MS) {
+                        requestMutex.withLock { if (searchActive && loopSearch) { stopSearch(); continuousFinished = true } }
+                        Log.i(TAG, "unlimited search rests after ${INFINITE_REST_MS / 1000} s on one position")
+                    } else if (searchActive && System.currentTimeMillis() - lastOutputAt > timeout) {
                         // Under the request lock like every other restart: a one-shot (bot move, hint) may
                         // own the engine right now, and a restart under it killed its search mid-flight.
                         // Checked again inside - once the lock is ours the stall may be gone.

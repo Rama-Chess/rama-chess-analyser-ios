@@ -488,7 +488,11 @@ internal fun StepPage(
     var thinkBest by remember(idx) { mutableStateOf<String?>(null) }
     // owner nov05: more arrows in Explain (the YouTube arrow rules), the user picks how many (ExplainArrows)
     var thinkEngine by remember(idx) { mutableStateOf<List<StockfishEngine.EngineLine>>(emptyList()) }
-    var arrowCount by remember { mutableIntStateOf(com.ramachess.app.data.AppSettings.explainArrows()) }
+    // owner dec05: free = 2 arrow lines at most; Pro keeps 1-6
+    val freeArrowCap = if (com.ramachess.app.data.SessionManager.isPremium) 6 else com.ramachess.app.data.PlanCaps.FREE.arrows
+    var arrowCount by remember { mutableIntStateOf(com.ramachess.app.data.AppSettings.explainArrows().coerceAtMost(freeArrowCap)) }
+    var arrowUpsell by remember { mutableStateOf(false) }
+    if (arrowUpsell) com.ramachess.app.ui.components.UpgradeDialog(feature = t("More arrows"), onDismiss = { arrowUpsell = false }, suggest = "max")
     LaunchedEffect(thinkOn, idx) {
         thinkArt = null
         val mv = m ?: return@LaunchedEffect
@@ -679,7 +683,7 @@ internal fun StepPage(
                         ExplainArrows.CHOICES.forEach { n ->
                             val on = n == arrowCount
                             Box(Modifier.size(28.dp).clip(CircleShape).background(if (on) RamaGreen else RamaGreenTint)
-                                .clickable { arrowCount = n; com.ramachess.app.data.AppSettings.setExplainArrows(n) },
+                                .clickable { if (n > freeArrowCap) arrowUpsell = true else { arrowCount = n; com.ramachess.app.data.AppSettings.setExplainArrows(n) } },
                                 contentAlignment = Alignment.Center) {
                                 Text("$n", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else RamaGreenAccent)
                             }

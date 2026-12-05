@@ -93,7 +93,7 @@ int main(int argc, char **argv) {
         if (!waitFor(s3, "bestmove", &b3)) { std::fprintf(stderr, "FAIL: Stockfish lost its session when Lite started\n"); return 1; }
         std::fprintf(stderr, "  together: SF19 %s | Lite %s\n", b3.c_str(), b4.c_str());
         if (!search(s4, liteNet, 10)) { std::fprintf(stderr, "FAIL: lite search\n"); return 1; }
-        send(s4, "quit");   // a removed panel really ends its engine
+        send(s4, "quit");   // a removed panel: the engine stops and frees its hash, stays resident
         rc_engine_stop(s4);
         long s5 = rc_engine_start("stockfish");
         if (s5 <= 0) { std::fprintf(stderr, "FAIL: back to stockfish\n"); return 1; }
@@ -133,7 +133,7 @@ int main(int argc, char **argv) {
         if (*o.opt && std::strcmp(onet, "-") != 0) send(s, std::string("setoption name ") + o.opt + " value " + onet);
         if (*o.opt2 && onet2 && *onet2) send(s, std::string("setoption name ") + o.opt2 + " value " + onet2);
         if (!search(s, nullptr, 10)) { std::fprintf(stderr, "FAIL: %s search\n", o.name); return 1; }
-        send(s, "quit");   // ends it: the next engine does not share its memory
+        send(s, "quit");   // stops it and frees its hash (it stays resident)
         rc_engine_stop(s);
     }
     {

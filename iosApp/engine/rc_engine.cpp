@@ -323,8 +323,9 @@ extern "C" void rc_engine_write_line(long session, const char *line) {
         std::lock_guard<std::mutex> lock(s.m);
         if (session != s.session || !s.alive || s.quitting) return;
         if (l == "uci") s.uciSent = true;
-        // "quit" really ends the engine now (several engines live side by side: a removed panel frees its hash + net)
-        if (l == "quit") s.quitting = true;
+        // "quit" does NOT end the engine: several engines end badly when their main() returns (Altair: a joinable
+        // std::thread in ~UCI -> std::terminate = the whole app). It stays resident, stops, and gives its hash back.
+        if (l == "quit") l = "stop\nsetoption name Hash value 1";
         fd = s.inWr;
     }
     l += "\n";

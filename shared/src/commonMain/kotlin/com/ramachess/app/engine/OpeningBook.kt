@@ -173,7 +173,8 @@ object OpeningBook {
         val m = master
         if (m.isEmpty()) return false
         val key = masterKey(fen) ?: return false
-        return jcompat.util.Arrays.binarySearch(m, masterHash(key)) >= 0
+        // a lookup never takes the app down (dec06: a missing MD5 here crashed the Analyser on open)
+        return runCatching { jcompat.util.Arrays.binarySearch(m, masterHash(key)) >= 0 }.getOrDefault(false)
     }
 
     /** Parses a `{ok, version, data:{positions, children, names, ecos}}` section and swaps it in. */

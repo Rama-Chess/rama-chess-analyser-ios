@@ -40,8 +40,8 @@ object AppStartup {
             try { com.ramachess.app.engine.SoundManager.init(context) } catch (_: Throwable) { }
             // owner dec06 (review graded book moves as blunders): Rama Chess loads its opening book at start (RamaChessApp); the
             // Analyser never did, so Book in review / move feedback depended on the internet explorer only
-            // OFF again (owner dec06: build 61 crashed as soon as it opened) until the crash log shows the cause:
-            // try { com.ramachess.app.engine.OpeningBook.load(context) } catch (_: Throwable) { }
+            // (build 61 crashed on open: MD5 was missing for the master book keys - added to jcompat MessageDigest)
+            try { com.ramachess.app.engine.OpeningBook.load(context) } catch (_: Throwable) { }
             try {
                 StockfishEngine.getInstance(context)
             } catch (_: Throwable) { /* the screen shows "engine not available" */ }

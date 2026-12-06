@@ -14,7 +14,7 @@ class MessageDigest private constructor(val algorithm: String) {
 
     /** The hash of everything given so far; the digest is then empty again. */
     fun digest(): ByteArray {
-        val out = if (algorithm == "SHA-512") Sha512.hash(pending) else sha256(pending)
+        val out = when (algorithm) { "SHA-512" -> Sha512.hash(pending); "MD5" -> Md5.hash(pending); else -> sha256(pending) }
         pending = ByteArray(0)
         return out
     }
@@ -29,6 +29,8 @@ class MessageDigest private constructor(val algorithm: String) {
             return when (algorithm.uppercase().replace("-", "")) {
                 "SHA256" -> MessageDigest("SHA-256")
                 "SHA512" -> MessageDigest("SHA-512")
+                // owner dec06 crash on open: the opening book's master positions are md5 keys (as on the server); MD5 was missing here
+                "MD5" -> MessageDigest("MD5")
                 else -> throw NoSuchAlgorithmException("$algorithm MessageDigest not available")
             }
         }
@@ -98,6 +100,51 @@ class MessageDigest private constructor(val algorithm: String) {
             }
             return out
         }
+    }
+}
+
+/** MD5 (RFC 1321), for the master opening book keys (OpeningBook.masterHash). */
+internal object Md5 {
+    private val S = intArrayOf(7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+        5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+        4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+        6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21)
+    private val K = IntArray(64) { i -> (kotlin.math.abs(kotlin.math.sin((i + 1).toDouble())) * 4294967296.0).toLong().toInt() }
+
+    fun hash(message: ByteArray): ByteArray {
+        val bitLen = message.size.toLong() * 8
+        val padLen = ((message.size + 9 + 63) / 64) * 64
+        val data = message.copyOf(padLen)
+        data[message.size] = 0x80.toByte()
+        for (i in 0 until 8) data[padLen - 8 + i] = (bitLen ushr (8 * i)).toByte()   // little-endian length
+        var a0 = 0x67452301; var b0 = 0xefcdab89.toInt(); var c0 = 0x98badcfe.toInt(); var d0 = 0x10325476
+        val m = IntArray(16)
+        var off = 0
+        while (off < padLen) {
+            for (t in 0 until 16) {
+                val p = off + t * 4
+                m[t] = (data[p].toInt() and 0xFF) or ((data[p + 1].toInt() and 0xFF) shl 8) or
+                    ((data[p + 2].toInt() and 0xFF) shl 16) or ((data[p + 3].toInt() and 0xFF) shl 24)
+            }
+            var a = a0; var b = b0; var c = c0; var d = d0
+            for (i in 0 until 64) {
+                var f: Int; val g: Int
+                when (i / 16) {
+                    0 -> { f = (b and c) or (b.inv() and d); g = i }
+                    1 -> { f = (d and b) or (d.inv() and c); g = (5 * i + 1) % 16 }
+                    2 -> { f = b xor c xor d; g = (3 * i + 5) % 16 }
+                    else -> { f = c xor (b or d.inv()); g = (7 * i) % 16 }
+                }
+                f += a + K[i] + m[g]
+                a = d; d = c; c = b
+                b += (f shl S[i]) or (f ushr (32 - S[i]))
+            }
+            a0 += a; b0 += b; c0 += c; d0 += d
+            off += 64
+        }
+        val out = ByteArray(16)
+        intArrayOf(a0, b0, c0, d0).forEachIndexed { i, v -> for (k in 0 until 4) out[i * 4 + k] = (v ushr (8 * k)).toByte() }
+        return out
     }
 }
 

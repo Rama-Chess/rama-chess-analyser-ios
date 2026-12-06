@@ -81,12 +81,15 @@ data class ReviewGame(
     val whiteBot: Boolean = false,
     val blackBot: Boolean = false,
     val termination: String? = null,            // PGN Termination ("Pirimquluz won on time") when known
+    // owner dec05+dec06: master[i] = move i+1 is a masters' move (master book / Opening Explorer list) - Book while the
+    // opening lasts, whatever the engine's score says (dec06: Catalan book moves came out as Blunder)
+    val master: List<Boolean> = emptyList(),
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("start", fens.firstOrNull() ?: "").put("ucis", JSONArray(ucis)).put("sans", JSONArray(sans))
         .put("evals", JSONArray().apply { evals.forEach { put(it?.toJson() ?: JSONObject.NULL) } })
         .put("white", white).put("black", black).put("result", result).put("depth", depth)
-        .put("book", JSONArray(book)).put("opening", opening ?: "")
+        .put("book", JSONArray(book)).put("opening", opening ?: "").put("master", JSONArray(master))
         .apply { whiteElo?.let { put("we", it) }; blackElo?.let { put("be", it) }; timeControl?.let { put("tc", it) }
             if (whiteBot) put("wb", true); if (blackBot) put("bb", true); termination?.let { put("term", it) } }
 
@@ -107,6 +110,7 @@ data class ReviewGame(
                     o.optString("opening").ifBlank { null },
                     o.optInt("we", 0).takeIf { it > 0 }, o.optInt("be", 0).takeIf { it > 0 }, o.optString("tc").ifBlank { null },
                     o.optBoolean("wb", false), o.optBoolean("bb", false), o.optString("term").ifBlank { null },
+                    o.optJSONArray("master")?.let { a -> List(a.length()) { a.optBoolean(it) } } ?: emptyList(),
                 ).takeIf { it.fens.size >= 2 && it.ucis.size == it.fens.size - 1 }
             }
         } catch (_: Exception) { null }
@@ -507,7 +511,7 @@ object ReviewGrader {
                 val wa = if (white) whiteWin.getOrElse(i + 1) { whiteWin[i] } else 100 - whiteWin.getOrElse(i + 1) { whiteWin[i] }
                 wb - wa
             } else 0.0
-            val bookNow = inBook && game.book.getOrElse(i) { false } && bookDrop < BOOK_MAX_DROP
+            val bookNow = inBook && game.book.getOrElse(i) { false } && (bookDrop < BOOK_MAX_DROP || game.master.getOrElse(i) { false })
             if (!bookNow) inBook = false
             val bBoard = Board.of(game.fens[i])
             val lm = bBoard?.find(uci)

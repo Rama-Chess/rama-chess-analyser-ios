@@ -92,6 +92,14 @@ private fun ciReview() {
                 val rep = com.ramachess.app.engine.review.ReviewGrader.grade(game)
                 rep.moves.forEach { m -> log("r$round ${m.ply} ${m.san} ${m.quality} before=${m.scoreBefore}") }
                 log("r$round accuracy W ${rep.white.accuracy} B ${rep.black.accuracy}")
+                if (round == 1) {
+                    // owner dec06: book moves must stay Book even when an engine gives broken scores
+                    val bad = game.copy(evals = game.evals.mapIndexed { i, e -> e?.copy(cp = if (i % 2 == 0) 450 else -450, mate = null) })
+                    val rb = com.ramachess.app.engine.review.ReviewGrader.grade(bad)
+                    log("broken-scores master=${game.master} grades=${rb.moves.map { it.quality.name.take(3) }}")
+                    val live = com.ramachess.app.engine.MoveClassifier.classifyNew(0.3, -4.5, true, false, false, false, false, isMasterMove = true)
+                    log("live master move with a -4.8 drop = $live")
+                }
             }
             // round 3: the review through other engines (what a phone did when one of them was in the top panel)
             for (id in listOf("ethereal", "weiss", "berserk", "clover", "igel", "texel", "xiphos", "rodent", "laser", "koivisto", "patricia", "stormphrax")) {

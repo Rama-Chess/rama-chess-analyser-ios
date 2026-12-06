@@ -44,8 +44,11 @@ object MoveClassifier {
         isSacrifice: Boolean,
         wasInCheck: Boolean,
         isMateDelivered: Boolean,
-        isBook: Boolean
+        isBook: Boolean,
+        /** owner dec05+dec06: a masters' move (master book / Opening Explorer list) is Book whatever the score says */
+        isMasterMove: Boolean = false,
     ): MoveQuality {
+        if (isMasterMove) return MoveQuality.BOOK
         if (isMateDelivered) return MoveQuality.BEST
         val sign = if (moverIsWhite) 1.0 else -1.0
         val wpBefore = winPercent(evBeforeWhite * sign)

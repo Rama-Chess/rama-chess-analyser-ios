@@ -139,9 +139,16 @@ object ReviewRunner {
             book.add(inDb || (!OpeningBook.loaded && MoveClassifier.isBookSan(sans.take(i))))
         }
         // owner dec05: a move the Opening Explorer lists is Book too (only the opening: up to the first move that is not)
+        // owner dec06: a masters' move (the position after it is in the master book, or the explorer lists it) is Book
+        // whatever the engine's score says - only up to the first move that is not
+        val master = ArrayList<Boolean>()
+        var askExplorer = true   // offline / no answer once = stop asking (each try may wait 5 s)
         for (k in book.indices) {
-            if (book[k]) continue
-            if (com.ramachess.app.engine.ExplorerBook.isListed(fens[k], sans[k])) book[k] = true else break
+            var m = OpeningBook.isMasterBook(fens[k + 1])
+            if (!m && askExplorer) { m = com.ramachess.app.engine.ExplorerBook.isListed(fens[k], sans[k]); if (!m) askExplorer = false }
+            if (m) book[k] = true
+            if (!book[k]) break
+            master.add(m)
         }
         var opening: String? = null
         for (i in fens.indices.reversed()) { OpeningBook.lookup(fens[i])?.name?.let { opening = it }; if (opening != null) break }
@@ -171,6 +178,7 @@ object ReviewRunner {
             whiteElo = eloTag(headers["WhiteElo"]), blackElo = eloTag(headers["BlackElo"]),
             timeControl = headers["TimeControl"]?.trim()?.takeIf { it.isNotEmpty() && it != "-" && it != "?" },
             termination = headers["Termination"]?.trim()?.takeIf { it.isNotEmpty() && it != "?" },
+            master = master,
         )
     }
 

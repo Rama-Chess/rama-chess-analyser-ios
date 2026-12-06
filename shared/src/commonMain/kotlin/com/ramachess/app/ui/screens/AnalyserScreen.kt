@@ -565,7 +565,9 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
                 val newQ = MoveClassifier.classifyNew(
                     parent.evalWhite!!, cur.evalWhite!!, cur.color == PieceColor.WHITE,
                     parent.bestUci?.startsWith(uci) == true, parent.secondUci?.startsWith(uci) == true,
-                    sac, OpeningBook.isBook(cur.fen) || com.ramachess.app.engine.ExplorerBook.isListed(parent.fen, cur.san)   // owner dec05: explorer moves = Book
+                    sac, OpeningBook.isBook(cur.fen),
+                    // owner dec05+dec06: a masters' move (master book / explorer list) is Book whatever the score says
+                    isMasterMove = OpeningBook.isMasterBook(cur.fen) || com.ramachess.app.engine.ExplorerBook.isListed(parent.fen, cur.san),
                 )
                 if (cur.quality != newQ) { cur.quality = newQ; bump() }
             }

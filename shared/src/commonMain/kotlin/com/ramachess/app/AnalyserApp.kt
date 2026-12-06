@@ -38,6 +38,9 @@ object AppStartup {
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             // owner dec04: "Chess pieces sound is not coming" - the move / capture / check sounds were never loaded here
             try { com.ramachess.app.engine.SoundManager.init(context) } catch (_: Throwable) { }
+            // owner dec06 (review graded book moves as blunders): Rama Chess loads its opening book at start (RamaChessApp); the
+            // Analyser never did, so Book in review / move feedback depended on the internet explorer only
+            try { com.ramachess.app.engine.OpeningBook.load(context) } catch (_: Throwable) { }
             try {
                 StockfishEngine.getInstance(context)
             } catch (_: Throwable) { /* the screen shows "engine not available" */ }

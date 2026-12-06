@@ -69,6 +69,8 @@ private fun ciReview() {
             val engine = com.ramachess.app.engine.StockfishEngine.getInstance(ctx)
             kotlinx.coroutines.withTimeoutOrNull(60_000) { engine.status.first { it == com.ramachess.app.engine.StockfishEngine.Status.READY } }
             log("engine status ${engine.status.value} id ${engine.activeId.value}")
+            kotlinx.coroutines.withTimeoutOrNull(20_000) { while (!com.ramachess.app.engine.OpeningBook.loaded) kotlinx.coroutines.delay(250) }
+            log("opening book loaded=${com.ramachess.app.engine.OpeningBook.loaded} master=${com.ramachess.app.engine.OpeningBook.masterLoaded}")
             for (round in 1..2) {
                 var other: kotlinx.coroutines.Job? = null
                 if (round == 2) {

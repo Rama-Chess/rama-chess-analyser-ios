@@ -408,18 +408,7 @@ fun EngineCreditsScreen(navController: NavController) {
                     }
                 }
             }
-            // The 3D chess sets' artists (owner, oct26: credits under About -> open source).
-            item(key = "sets3d") {
-                val shape = RoundedCornerShape(14.dp)
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(shape).background(IosCard).border(1.dp, IosSeparator, shape)
-                    .clickable { navController.navigate("sets3d_credits") }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(t("3D chess sets"), fontWeight = FontWeight.Bold, color = RamaDark, fontSize = 15.sp)
-                        Text(t("The artists of every 3D set, CC BY 4.0"), color = IosLabelSecondary, fontSize = 13.sp)
-                    }
-                    Pill("CC BY 4.0", RamaGreen)
-                }
-            }
+            // owner dec06: the Analyser has no 3D chess sets - their credit row removed (its page did not exist here either)
             item(key = "outro") {
                 // nov14 audit #27: iPhone - the credits page (Arasan's source + MIT licence), never the engines page that lists Stockfish
                 val ios = EngineStore.onlyEngine

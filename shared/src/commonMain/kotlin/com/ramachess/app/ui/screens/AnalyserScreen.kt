@@ -662,7 +662,10 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
     }
 
     fun runReview() {
-        if (engineStatus != StockfishEngine.Status.READY) { showToast(t("Engine not ready")); return }
+        // owner dec06 "opening moves in Review showing blunder": the review searched with the TOP PANEL's engine (any of 30
+        // since e7dd816), but its grades / accuracy are measured for Stockfish. Game Review is Stockfish 19's, always.
+        val reviewEngine = StockfishEngine.getInstance(context)
+        if (reviewEngine.status.value == StockfishEngine.Status.FAILED) { showToast(t("Engine not ready")); return }   // starting = the review waits for it
         if (reviewing) { reviewPopupVisible = true; return }
         if (tree.root.children.isEmpty()) { showToast(t("No moves to review")); return }   // before the token: this must not cost a review
         reviewFeedbackOn = false
@@ -701,7 +704,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
                 while (n != null) { line.add(n); n = n.children.firstOrNull() }
                 if (line.size < 2) { showToast(t("No moves to review")); reviewing = false; return@launch }
                 val game = com.ramachess.app.engine.review.ReviewRunner.analyse(
-                    engine, tree, com.ramachess.app.engine.review.ReviewRunner.reviewDepth(depth, PlanCaps.engine.depth),
+                    reviewEngine, tree, com.ramachess.app.engine.review.ReviewRunner.reviewDepth(depth, PlanCaps.engine.depth),
                     onProgress = { reviewProgress = it }, cancelled = { reviewCancel },
                 )?.let { com.ramachess.app.ui.review.ReviewPlayers.withSource(it) }   // which side is a bot (game rating, owner nov05)
                 if (game == null) { showToast(if (reviewCancel) t("Review stopped") else t("Review failed")); reviewing = false; return@launch }
@@ -1687,7 +1690,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
             // the report stays: Back from the video maker opens the review again on this move
             onMakeVideo = { ply -> AnalyserReview.startAt = ply.takeIf { it >= 0 }; makeVideo() },
             onNewGame = navController?.let { nav -> { reviewReport = null; nav.navigate(NavRoutes.GameSetup.route) } },
-            tryMove = { fen -> com.ramachess.app.engine.review.ReviewRunner.evalPosition(engine, fen, maxOf(10, com.ramachess.app.engine.review.ReviewRunner.reviewDepth(depth, PlanCaps.engine.depth) - 4)) },
+            tryMove = { fen -> com.ramachess.app.engine.review.ReviewRunner.evalPosition(StockfishEngine.getInstance(context), fen, maxOf(10, com.ramachess.app.engine.review.ReviewRunner.reviewDepth(depth, PlanCaps.engine.depth) - 4)) },
             // Explain = the Analyser's Thinking (owner nov05): the same lines Thinking waits for (depth 14, 4-5 lines, ~3 s)
             thinkLines = { fen -> withContext(Dispatchers.Default) { engine.thinkLinesOnce(fen, 14, maxOf(multipv, 4).coerceAtMost(5), 4_000L) } },
             onClose = { ply ->

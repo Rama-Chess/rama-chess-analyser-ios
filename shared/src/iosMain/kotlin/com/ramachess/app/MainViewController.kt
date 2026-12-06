@@ -90,6 +90,21 @@ private fun ciReview() {
                 rep.moves.forEach { m -> log("r$round ${m.ply} ${m.san} ${m.quality} before=${m.scoreBefore}") }
                 log("r$round accuracy W ${rep.white.accuracy} B ${rep.black.accuracy}")
             }
+            // round 3: the review through other engines (what a phone did when one of them was in the top panel)
+            for (id in listOf("ethereal", "weiss", "berserk", "clover", "igel", "texel", "xiphos", "rodent", "laser", "koivisto", "patricia", "stormphrax")) {
+                val e3 = com.ramachess.app.engine.StockfishEngine.forEngine(ctx, id)
+                kotlinx.coroutines.withTimeoutOrNull(30_000) { e3.status.first { it == com.ramachess.app.engine.StockfishEngine.Status.READY } }
+                val tree = com.ramachess.app.engine.GameTree()
+                tree.loadPgnTree(pgn)
+                val game = kotlinx.coroutines.withTimeoutOrNull(90_000) {
+                    com.ramachess.app.engine.review.ReviewRunner.analyse(e3, tree, com.ramachess.app.engine.review.ReviewRunner.FAST_DEPTH, onProgress = {}, cancelled = { false })
+                }
+                if (game == null) { log("r3 $id (${e3.activeId.value}) review null"); continue }
+                val rep = com.ramachess.app.engine.review.ReviewGrader.grade(game)
+                log("r3 $id (${e3.activeId.value}) acc W ${rep.white.accuracy} B ${rep.black.accuracy} cps=${game.evals.map { it?.cp ?: it?.mate?.let { m -> "M$m" } }} " +
+                    "grades=${rep.moves.map { it.quality.name.take(3) }}")
+            }
+            log("done")
         } catch (e: Throwable) { log("failed: $e") }
     }
 }

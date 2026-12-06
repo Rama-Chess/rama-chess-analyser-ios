@@ -84,7 +84,7 @@ jobs:
           # owner dec06: Game Review graded his Catalan opening as blunders - the real review path on his game, logged
           t 30 xcrun simctl terminate "$UDID" com.ramachess.analyser || true
           t 60 xcrun simctl launch --stdout="$PWD/shots/app-log-4.txt" --stderr="$PWD/shots/app-log-4.txt" "$UDID" com.ramachess.analyser -ciReview YES
-          sleep 150
+          sleep 330
           echo "--- review check"
           grep "CIREVIEW" shots/app-log-4.txt | tail -120 || true
           echo "--- crash reports"

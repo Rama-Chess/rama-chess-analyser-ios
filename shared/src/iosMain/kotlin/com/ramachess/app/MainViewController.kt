@@ -2,11 +2,14 @@ package com.ramachess.app
 
 import androidx.compose.ui.window.ComposeUIViewController
 import platform.UIKit.UIViewController
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** The view controller the Swift app shows: `MainViewControllerKt.MainViewController()`. */
 fun MainViewController(): UIViewController {
     watchLifecycle()
     ciEngines()
+    ciReview()
     return ComposeUIViewController { AnalyserAppRoot() }
 }
 
@@ -47,4 +50,46 @@ private fun ciEngines() {
     android.content.AppContext.getSharedPreferences("rama_engines", android.content.Context.MODE_PRIVATE)
         .edit().putString("list", list).apply()
     android.util.Log.i("CI", "ciEngines: $list")
+}
+
+/**
+ * CI check only (simulator, `-ciReview YES`): owner dec06 "fool opening moves in Review showing blunder" (Catalan, 8 + 7
+ * blunders, accuracy 22 / 20). Runs the real Game Review path on his game, first alone, then while a second engine
+ * analyses at the same time, and logs every position's score + every grade (tag CIREVIEW) for the CI log.
+ */
+private fun ciReview() {
+    val env = platform.Foundation.NSProcessInfo.processInfo.environment
+    if (env["SIMULATOR_DEVICE_NAME"] == null) return
+    if (!platform.Foundation.NSUserDefaults.standardUserDefaults.boolForKey("ciReview")) return
+    val ctx = android.content.AppContext
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+        val log = { s: String -> android.util.Log.i("CIREVIEW", s); println("CIREVIEW $s") }
+        try {
+            val pgn = "1. d4 Nf6 2. c4 e6 3. Nf3 d5 4. g3 Bb4+ 5. Bd2 Be7 6. Bg2 O-O 7. O-O c6 8. Qb3 Nbd7 9. Rd1 *"
+            val engine = com.ramachess.app.engine.StockfishEngine.getInstance(ctx)
+            kotlinx.coroutines.withTimeoutOrNull(60_000) { engine.status.first { it == com.ramachess.app.engine.StockfishEngine.Status.READY } }
+            log("engine status ${engine.status.value} id ${engine.activeId.value}")
+            for (round in 1..2) {
+                var other: kotlinx.coroutines.Job? = null
+                if (round == 2) {
+                    val e2 = com.ramachess.app.engine.StockfishEngine.forEngine(ctx, "ethereal")
+                    log("round 2: second engine ${e2.activeId.value} same=${e2 === engine}")
+                    other = launch {
+                        while (true) { e2.thinkLinesOnce("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4", 18, 2); kotlinx.coroutines.delay(50) }
+                    }
+                }
+                val tree = com.ramachess.app.engine.GameTree()
+                if (!tree.loadPgnTree(pgn)) { log("pgn did not load"); return@launch }
+                val game = com.ramachess.app.engine.review.ReviewRunner.analyse(engine, tree, com.ramachess.app.engine.review.ReviewRunner.FAST_DEPTH,
+                    onProgress = {}, cancelled = { false },
+                    onPly = { i, e -> log("r$round ply $i cp=${e?.cp} mate=${e?.mate} best=${e?.best}") })
+                other?.cancel()
+                if (game == null) { log("r$round review null"); continue }
+                log("r$round book=${game.book}")
+                val rep = com.ramachess.app.engine.review.ReviewGrader.grade(game)
+                rep.moves.forEach { m -> log("r$round ${m.ply} ${m.san} ${m.quality} before=${m.scoreBefore}") }
+                log("r$round accuracy W ${rep.white.accuracy} B ${rep.black.accuracy}")
+            }
+        } catch (e: Throwable) { log("failed: $e") }
+    }
 }

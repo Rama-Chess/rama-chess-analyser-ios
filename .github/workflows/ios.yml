@@ -81,6 +81,12 @@ jobs:
           sleep 20
           t 60 xcrun simctl io "$UDID" screenshot shots/06-three-engines-later.png
           echo "--- app log 3 (engines)"; grep -E "Engine READY|Engine:|engine ended|CI|rc_engine" shots/app-log-3.txt | tail -40 || true
+          # owner dec06: Game Review graded his Catalan opening as blunders - the real review path on his game, logged
+          t 30 xcrun simctl terminate "$UDID" com.ramachess.analyser || true
+          t 60 xcrun simctl launch --stdout="$PWD/shots/app-log-4.txt" --stderr="$PWD/shots/app-log-4.txt" "$UDID" com.ramachess.analyser -ciReview YES
+          sleep 150
+          echo "--- review check"
+          grep "CIREVIEW" shots/app-log-4.txt | tail -120 || true
           echo "--- crash reports"
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/RamaAnalyser*.ips 2>/dev/null | head -2); do
             cp "$f" shots/ || true

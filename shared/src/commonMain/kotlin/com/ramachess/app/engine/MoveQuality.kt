@@ -44,11 +44,8 @@ object MoveClassifier {
         isSacrifice: Boolean,
         wasInCheck: Boolean,
         isMateDelivered: Boolean,
-        isBook: Boolean,
-        /** owner dec05+dec06: a masters' move (master book / Opening Explorer list) is Book whatever the score says */
-        isMasterMove: Boolean = false,
+        isBook: Boolean
     ): MoveQuality {
-        if (isMasterMove) return MoveQuality.BOOK
         if (isMateDelivered) return MoveQuality.BEST
         val sign = if (moverIsWhite) 1.0 else -1.0
         val wpBefore = winPercent(evBeforeWhite * sign)
@@ -82,8 +79,11 @@ object MoveClassifier {
         isBest: Boolean,
         isSecond: Boolean,
         isSacrifice: Boolean,
-        isBook: Boolean
+        isBook: Boolean,
+        /** owner dec05+dec06: a masters' move (master book / Opening Explorer list) is Book whatever the score says */
+        isMasterMove: Boolean = false,
     ): MoveQuality {
+        if (isMasterMove) return MoveQuality.BOOK
         val sign = if (moverIsWhite) 1.0 else -1.0
         // chess.com / lichess classify on the WIN-PROBABILITY a move concedes, not raw centipawns —
         // a 1-pawn slip in a sharp position can flip the game, while in a dead-won position it doesn't

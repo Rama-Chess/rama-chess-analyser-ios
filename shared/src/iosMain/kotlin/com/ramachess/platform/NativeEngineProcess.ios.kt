@@ -61,8 +61,8 @@ private val IN_APP = mapOf(
     "libsf18.so" to "sf18",
     "libsf171.so" to "sf171",
     "libethereal.so" to "ethereal",
-    "libweiss.so" to "weiss",
-    "liblaser.so" to "laser",
+    // "libweiss.so" to "weiss",        // off (dec08, App Store 1.0): ParseFen segfault at start when several engines start together (CI self-test 4b) - fix first
+    // "liblaser.so" to "laser",        // off (dec08, App Store 1.0): getPseudoLegalCheckEscapes null read in search with 8 engines (CI run 47638553310 .ips) - fix first
     "libarasan.so" to "arasan",
     "librubichess.so" to "rubichess",
     "libobsidian.so" to "obsidian",

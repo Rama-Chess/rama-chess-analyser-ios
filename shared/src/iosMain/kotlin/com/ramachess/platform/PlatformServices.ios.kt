@@ -13,6 +13,9 @@ import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVAudioSessionCategoryOptionMixWithOthers
 import platform.AVFAudio.AVAudioSessionModeDefault
+import platform.AVFAudio.AVAudioSessionInterruptionNotification
+import platform.AVFAudio.AVAudioSessionRouteChangeNotification
+import platform.AVFAudio.AVAudioSessionMediaServicesWereResetNotification
 import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
 import platform.AVFAudio.setActive
 import platform.AVFAudio.AVAudioPlayerDelegateProtocol
@@ -104,13 +107,36 @@ private class SoundSlot(val player: AVAudioPlayer) {
 // owner dec11 "why sound is not coming": with no audio-session category iOS uses SoloAmbient, which the
 // silent switch mutes, and voice input leaves PlayAndRecord/Measurement (quiet earpiece). Move sounds play
 // as Playback (mixed with the user's music), every time before a sound if something else changed it.
-private fun ensurePlaybackSession() {
+// owner dec11 (2) "move sound is not coming in review": an interruption (screen recording start, a call, Siri,
+// another app's audio) DEACTIVATES the session while its category stays Playback, so the check above never
+// re-activated it and every later sound stayed silent. Now: re-activate after any interruption / return to the
+// app, and if a player still refuses to start, activate + prepare + try once more.
+@kotlin.concurrent.Volatile private var sessionReady = false
+private var sessionObservers: List<Any>? = null
+
+private fun watchSession() {
+    if (sessionObservers != null) return
+    val c = NSNotificationCenter.defaultCenter
+    val q = NSOperationQueue.mainQueue
+    sessionObservers = listOf(
+        c.addObserverForName(AVAudioSessionInterruptionNotification, `object` = null, queue = q) { _ -> sessionReady = false },
+        c.addObserverForName(AVAudioSessionRouteChangeNotification, `object` = null, queue = q) { _ -> sessionReady = false },
+        c.addObserverForName(AVAudioSessionMediaServicesWereResetNotification, `object` = null, queue = q) { _ -> sessionReady = false },
+        c.addObserverForName(UIApplicationDidBecomeActiveNotification, `object` = null, queue = q) { _ -> sessionReady = false },
+    )
+}
+
+private fun ensurePlaybackSession(force: Boolean = false) {
     runCatching {
+        watchSession()
         val s = AVAudioSession.sharedInstance()
         if (s.category != AVAudioSessionCategoryPlayback) {
             s.setCategory(AVAudioSessionCategoryPlayback, mode = AVAudioSessionModeDefault,
                 options = AVAudioSessionCategoryOptionMixWithOthers, error = null)
-            s.setActive(true, withOptions = AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, error = null)
+            sessionReady = false
+        }
+        if (force || !sessionReady) {
+            sessionReady = s.setActive(true, withOptions = 0uL, error = null)
         }
     }
 }
@@ -158,7 +184,12 @@ actual fun platformSoundPlay(handle: Int, volume: Float, onDone: (() -> Unit)?) 
     slot.delegate = d
     slot.player.delegate = d
     slot.playing = true
-    slot.player.play()
+    if (!slot.player.play()) {
+        // session was taken away under us: bring it back and try once more
+        ensurePlaybackSession(force = true)
+        slot.player.prepareToPlay()
+        if (!slot.player.play()) slot.playing = false
+    }
 }
 
 actual fun platformSoundStop(handle: Int) {

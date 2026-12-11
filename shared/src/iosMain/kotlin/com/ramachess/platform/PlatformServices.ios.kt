@@ -9,6 +9,12 @@ import androidx.compose.ui.text.font.FontWeight
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFAudio.AVAudioPlayer
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
+import platform.AVFAudio.AVAudioSessionCategoryOptionMixWithOthers
+import platform.AVFAudio.AVAudioSessionModeDefault
+import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+import platform.AVFAudio.setActive
 import platform.AVFAudio.AVAudioPlayerDelegateProtocol
 // Star imports on purpose (see PlatformBase.ios.kt): members and category extensions both resolve.
 import platform.Foundation.*
@@ -95,6 +101,20 @@ private class SoundSlot(val player: AVAudioPlayer) {
     var playing: Boolean = false
 }
 
+// owner dec11 "why sound is not coming": with no audio-session category iOS uses SoloAmbient, which the
+// silent switch mutes, and voice input leaves PlayAndRecord/Measurement (quiet earpiece). Move sounds play
+// as Playback (mixed with the user's music), every time before a sound if something else changed it.
+private fun ensurePlaybackSession() {
+    runCatching {
+        val s = AVAudioSession.sharedInstance()
+        if (s.category != AVAudioSessionCategoryPlayback) {
+            s.setCategory(AVAudioSessionCategoryPlayback, mode = AVAudioSessionModeDefault,
+                options = AVAudioSessionCategoryOptionMixWithOthers, error = null)
+            s.setActive(true, withOptions = AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, error = null)
+        }
+    }
+}
+
 private val sounds = HashMap<Int, SoundSlot>()
 private var nextSound = 1
 private val soundsLock = Any()
@@ -123,6 +143,7 @@ actual fun platformSoundLoad(data: ByteArray, extension: String): Int {
 }
 
 actual fun platformSoundPlay(handle: Int, volume: Float, onDone: (() -> Unit)?) {
+    ensurePlaybackSession()
     val slot = slotOf(handle)
     if (slot == null) {
         onDone?.invoke()

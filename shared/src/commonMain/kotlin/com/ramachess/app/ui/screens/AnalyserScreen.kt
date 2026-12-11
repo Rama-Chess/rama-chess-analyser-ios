@@ -1689,8 +1689,7 @@ fun AnalyserScreen(navController: androidx.navigation.NavController? = null) {
             report = rep,
             startAt = AnalyserReview.startAt,
             reviewsLeft = reviewsLeft,
-            // the report stays: Back from the video maker opens the review again on this move
-            onMakeVideo = { ply -> AnalyserReview.startAt = ply.takeIf { it >= 0 }; makeVideo() },
+            // owner dec11: no Make Video (film reel) icon on iPhone - videos are only made in the Rama Chess app
             onNewGame = navController?.let { nav -> { reviewReport = null; nav.navigate(NavRoutes.GameSetup.route) } },
             tryMove = { fen -> com.ramachess.app.engine.review.ReviewRunner.evalPosition(StockfishEngine.getInstance(context), fen, maxOf(10, com.ramachess.app.engine.review.ReviewRunner.reviewDepth(depth, PlanCaps.engine.depth) - 4)) },
             // Explain = the Analyser's Thinking (owner nov05): the same lines Thinking waits for (depth 14, 4-5 lines, ~3 s)

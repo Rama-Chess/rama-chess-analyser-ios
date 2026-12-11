@@ -42,7 +42,7 @@ fun UpgradeDialog(
         primaryEnabled = !Subscription.busy,
     ) {
         listOf(
-            t("No limit: all 30 engines at the same time"),
+            t("All engines, up to 5 at the same time"),
             t("Every CPU core of your phone"),
             t("Maximum hash memory your phone allows"),
             t("Deeper game review"),
